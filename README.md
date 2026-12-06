@@ -31,6 +31,9 @@ Tests (Swift Testing), on a simulator:
 xcodebuild test -project Coffee.xcodeproj -scheme Coffee -destination 'platform=iOS Simulator,name=iPhone Duo'
 ```
 
+To put a new build on our phones: `scripts/testflight.sh` from a clean `main`. It goes to
+TestFlight internal testing only; the app is never submitted to the App Store.
+
 For now the app reaches the keeper at `https://coffee.tomirish.net` over Tailscale. Sign in
 with Apple and access from anywhere come later.
 
