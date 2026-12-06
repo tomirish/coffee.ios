@@ -1,0 +1,14 @@
+# coffee.ios
+
+SwiftUI iPhone app over the coffee keeper's `/api/v1` (dev.tools `apps/coffee/spec.md`). Design:
+`docs/superpowers/specs/2026-12-06-coffee-app-design.md`.
+
+- Xcode lives at `/Applications/Xcode.app`: set `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`
+  for `xcodebuild`/`xcrun` (the command-line tools are the default).
+- `xcodegen` after any change to `project.yml` or after adding a file; `Coffee.xcodeproj` is
+  generated and gitignored.
+- Test: `xcodebuild test -project Coffee.xcodeproj -scheme Coffee -destination 'platform=iOS Simulator,name=iPhone Duo' -derivedDataPath build CODE_SIGNING_ALLOWED=NO`.
+- Tom's phone is an iPhone Duo (iPhone19,4). Install: build with `-destination 'id=<udid>' -allowProvisioningUpdates`,
+  then `xcrun devicectl device install app` and `device process launch`. Team "Tom Irish" is in `project.yml`.
+- The Duo simulator has two displays: `xcrun simctl io <sim> screenshot --display=1 <file>`.
+- Public repo: no secrets, hostnames beyond `coffee.tomirish.net`, or personal data in the tree.

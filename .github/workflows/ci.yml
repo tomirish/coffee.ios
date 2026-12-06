@@ -1,0 +1,28 @@
+name: CI
+
+# Builds the app and runs its tests on a simulator on every push and pull request. Unsigned:
+# the repo holds no secrets, and installing on a phone happens from the Mac.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen
+      - name: Test
+        run: |
+          sim=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -project Coffee.xcodeproj -scheme Coffee \
+            -destination "id=$sim" CODE_SIGNING_ALLOWED=NO

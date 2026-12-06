@@ -1,0 +1,46 @@
+# XcodeGen spec: `xcodegen` writes Coffee.xcodeproj from this file (the project is not committed).
+name: Coffee
+options:
+  bundleIdPrefix: net.tomirish
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: A5G72P85PQ  # Team "Tom Irish"; public in every signed build
+targets:
+  Coffee:
+    type: application
+    platform: iOS
+    sources: [Coffee]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee
+        INFOPLIST_KEY_CFBundleDisplayName: Coffee
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+  CoffeeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [CoffeeTests]
+    dependencies:
+      - target: Coffee
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee.tests
+schemes:
+  Coffee:
+    build:
+      targets:
+        Coffee: all
+        CoffeeTests: [test]
+    test:
+      targets: [CoffeeTests]

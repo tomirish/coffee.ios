@@ -1,0 +1,122 @@
+import Foundation
+
+// The coffee keeper's /api/v1 (dev.tools apps/coffee/spec.md). Times are Unix seconds; the
+// routine and a day's plan take "HH:MM" strings.
+
+struct Session: Decodable, Equatable, Sendable {
+    /// unknown (plug not answering), off, brewing, warming, or waiting (machine switched off).
+    var state: String
+    var start: Double?
+    /// Turns off at.
+    var until: Double?
+    /// The earliest Turns off at the machine allows.
+    var earliest: Double?
+    /// The next scheduled start.
+    var next: Double?
+}
+
+struct TodayItem: Decodable, Equatable, Hashable, Sendable {
+    var ts: Double
+    var text: String
+}
+
+struct Day: Decodable, Equatable, Sendable {
+    var date: String
+    var label: String
+    var weekday: Bool
+    var start: Double?
+    var end: Double?
+    var changed: Bool
+    var nextMorning: Bool
+}
+
+struct Routine: Codable, Equatable, Sendable {
+    var start: String
+    var end: String
+}
+
+struct DayPlan: Encodable, Sendable {
+    var start: String?
+    var end: String?
+    var skip: Bool?
+}
+
+struct APIError: Error, Equatable, LocalizedError {
+    var message: String
+    var errorDescription: String? { message }
+}
+
+/// One Server-Sent Event per `data:` line. The keeper sends each event as `event:` then a
+/// single `data:` line, and `: keepalive` comments in between.
+struct SSEParser {
+    private var event = "message"
+
+    mutating func feed(_ line: String) -> (name: String, data: String)? {
+        if line.isEmpty {
+            event = "message"
+        } else if line.hasPrefix("event:") {
+            event = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
+        } else if line.hasPrefix("data:") {
+            let data = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            defer { event = "message" }
+            return (event, data)
+        }
+        return nil
+    }
+}
+
+struct CoffeeAPI: Sendable {
+    var base: URL
+    var urlSession: URLSession = .shared
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+
+    private func request(_ method: String, _ path: String, body: (any Encodable & Sendable)? = nil) throws -> URLRequest {
+        var request = URLRequest(url: base.appending(path: "api/v1/" + path))
+        request.httpMethod = method
+        request.timeoutInterval = 15
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        return request
+    }
+
+    func get<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
+        let (data, response) = try await urlSession.data(for: request("GET", path))
+        try Self.check(data, response)
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
+    func send(_ method: String, _ path: String, body: (any Encodable & Sendable)? = nil) async throws {
+        let (data, response) = try await urlSession.data(for: request(method, path, body: body))
+        try Self.check(data, response)
+    }
+
+    static func check(_ data: Data, _ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else { throw APIError(message: "No answer from the keeper") }
+        guard (200..<300).contains(http.statusCode) else {
+            struct Body: Decodable { var error: String }
+            let text = (try? decoder.decode(Body.self, from: data))?.error
+            throw APIError(message: text ?? "The keeper answered \(http.statusCode)")
+        }
+    }
+
+    /// Reads the live stream until it ends or fails; each event goes to `onEvent`.
+    func stream(_ onEvent: @Sendable (String, Data) async -> Void) async throws {
+        var request = try request("GET", "stream")
+        request.timeoutInterval = 60  // The keeper sends a keepalive every 15 s.
+        let (bytes, response) = try await urlSession.bytes(for: request)
+        try Self.check(Data(), response)
+        var parser = SSEParser()
+        for try await line in bytes.lines {
+            if let event = parser.feed(line) {
+                await onEvent(event.name, Data(event.data.utf8))
+            }
+        }
+    }
+}
