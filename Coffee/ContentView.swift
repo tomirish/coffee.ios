@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     let store: Store
+    let account: Account
 
     var body: some View {
         GeometryReader { geometry in
@@ -9,13 +10,13 @@ struct ContentView: View {
                 // The Duo opened wide: the ring on the left, the day on the right.
                 if geometry.size.width >= 640 {
                     HStack(alignment: .top, spacing: 32) {
-                        NowColumn(store: store).frame(maxWidth: .infinity)
+                        NowColumn(store: store, account: account).frame(maxWidth: .infinity)
                         DayColumn(store: store).frame(maxWidth: .infinity)
                     }
                     .padding(24)
                 } else {
                     VStack(spacing: 28) {
-                        NowColumn(store: store)
+                        NowColumn(store: store, account: account)
                         DayColumn(store: store)
                     }
                     .padding(20)
@@ -32,12 +33,21 @@ struct ContentView: View {
 
 struct NowColumn: View {
     let store: Store
+    let account: Account
+    @State private var showingAccount = false
 
     var body: some View {
         VStack(spacing: 20) {
-            Text(Clock.greeting(hour: Calendar.current.component(.hour, from: .now)))
-                .font(.largeTitle.bold())
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline) {
+                Text(Clock.greeting(hour: Calendar.current.component(.hour, from: .now), name: account.name))
+                    .font(.largeTitle.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { showingAccount = true } label: {
+                    Image(systemName: "person.crop.circle").font(.title2)
+                }
+                .accessibilityLabel("Account")
+            }
+            .sheet(isPresented: $showingAccount) { AccountView(account: account) }
 
             Button { Task { await store.toggle() } } label: {
                 Ring(session: store.session)

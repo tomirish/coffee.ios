@@ -3,6 +3,11 @@ import Observation
 
 /// Formatting shared by the screens, kept here so the tests can pin it.
 enum Clock {
+    /// "Good morning, Julie", or the plain greeting before the account has a name.
+    static func greeting(hour: Int, name: String?) -> String {
+        name.map { "\(greeting(hour: hour)), \($0)" } ?? greeting(hour: hour)
+    }
+
     static func greeting(hour: Int) -> String {
         switch hour {
         case 4..<12: "Good morning"

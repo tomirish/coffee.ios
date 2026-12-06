@@ -44,6 +44,9 @@ struct DayPlan: Encodable, Sendable {
 struct APIError: Error, Equatable, LocalizedError {
     var message: String
     var errorDescription: String? { message }
+
+    /// The sign-in was refused even after a refresh: the app goes back to its sign-in screen.
+    static let signedOut = APIError(message: "Signed out")
 }
 
 /// One Server-Sent Event per `data:` line. The keeper sends each event as `event:` then a
@@ -68,6 +71,8 @@ struct SSEParser {
 struct CoffeeAPI: Sendable {
     var base: URL
     var urlSession: URLSession = .shared
+    /// Who is signed in; every request carries their token.
+    var tokens: (any TokenSource)?
 
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -87,14 +92,41 @@ struct CoffeeAPI: Sendable {
     }
 
     func get<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
-        let (data, response) = try await urlSession.data(for: request("GET", path))
+        let (data, response) = try await signed(request("GET", path))
         try Self.check(data, response)
         return try Self.decoder.decode(T.self, from: data)
     }
 
     func send(_ method: String, _ path: String, body: (any Encodable & Sendable)? = nil) async throws {
-        let (data, response) = try await urlSession.data(for: request(method, path, body: body))
+        let (data, response) = try await signed(request(method, path, body: body))
         try Self.check(data, response)
+    }
+
+    /// Sends with the sign-in. Refused (401, or 403 before ISAC has added Coffee to a new
+    /// account): one refresh and one retry. Still 401: signed out.
+    private func signed(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        guard let tokens else { return try await urlSession.data(for: request) }
+        var request = request
+        do {
+            request.setValue("Bearer \(try await tokens.token())", forHTTPHeaderField: "Authorization")
+        } catch {
+            await tokens.signedOut()
+            throw APIError.signedOut
+        }
+        var (data, response) = try await urlSession.data(for: request)
+        guard [401, 403].contains((response as? HTTPURLResponse)?.statusCode) else { return (data, response) }
+        do {
+            request.setValue("Bearer \(try await tokens.refreshed())", forHTTPHeaderField: "Authorization")
+        } catch {
+            await tokens.signedOut()
+            throw APIError.signedOut
+        }
+        (data, response) = try await urlSession.data(for: request)
+        if (response as? HTTPURLResponse)?.statusCode == 401 {
+            await tokens.signedOut()
+            throw APIError.signedOut
+        }
+        return (data, response)
     }
 
     static func check(_ data: Data, _ response: URLResponse) throws {
@@ -110,6 +142,10 @@ struct CoffeeAPI: Sendable {
     func stream(_ onEvent: @Sendable (String, Data) async -> Void) async throws {
         var request = try request("GET", "stream")
         request.timeoutInterval = 60  // The keeper sends a keepalive every 15 s.
+        if let tokens {
+            // A fresh token each time it opens; a refusal falls to the store's refresh, which retries.
+            request.setValue("Bearer \(try await tokens.token())", forHTTPHeaderField: "Authorization")
+        }
         let (bytes, response) = try await urlSession.bytes(for: request)
         try Self.check(Data(), response)
         var parser = SSEParser()
