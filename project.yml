@@ -21,6 +21,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee
         INFOPLIST_KEY_CFBundleDisplayName: Coffee
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # HTTPS only: no export-compliance question on each TestFlight upload.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
