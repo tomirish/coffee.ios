@@ -78,6 +78,35 @@ actor FakeTokens: TokenSource {
     }
 }
 
+actor OfflineTokens: TokenSource {
+    private(set) var wasSignedOut = false
+    func token() async throws -> String { throw URLError(.notConnectedToInternet) }
+    func refreshed() async throws -> String { throw URLError(.notConnectedToInternet) }
+    func signedOut() async { wasSignedOut = true }
+}
+
+@Test func beingOfflineNeverSignsAnyoneOut() async {
+    // The session needed renewing while the phone had no connection: an error, not a sign-out.
+    let tokens = OfflineTokens()
+    let api = CoffeeAPI(base: URL(string: "https://coffee-api.example/")!, urlSession: Stub.session([]), tokens: tokens)
+    await #expect(throws: URLError.self) { try await api.send("POST", "session") }
+    #expect(await !tokens.wasSignedOut)
+}
+
+actor RefusedTokens: TokenSource {
+    private(set) var wasSignedOut = false
+    func token() async throws -> String { throw APIError.signedOut }
+    func refreshed() async throws -> String { throw APIError.signedOut }
+    func signedOut() async { wasSignedOut = true }
+}
+
+@Test func aSignInTheAccountsRefuseSignsOut() async {
+    let tokens = RefusedTokens()
+    let api = CoffeeAPI(base: URL(string: "https://coffee-api.example/")!, urlSession: Stub.session([]), tokens: tokens)
+    await #expect(throws: APIError.signedOut) { try await api.send("POST", "session") }
+    #expect(await tokens.wasSignedOut)
+}
+
 @Test(arguments: [(7, "Julie", "Good morning, Julie"), (19, "Tom", "Good evening, Tom"), (7, nil, "Good morning")])
 func theGreetingUsesTheName(hour: Int, name: String?, expected: String) {
     #expect(Clock.greeting(hour: hour, name: name) == expected)

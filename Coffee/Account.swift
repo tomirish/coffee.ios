@@ -12,7 +12,9 @@ enum Accounts {
     static let key = "sb_publishable_Ey-OQjc8iM8jLnlBoUSlFg_eVxeV9yj"
 }
 
-/// Sign-ins for the keeper's requests. The API asks for a fresh one once when refused.
+/// Sign-ins for the keeper's requests. The API asks for a fresh one once when refused. Both
+/// throw `APIError.signedOut` only when the accounts refused the sign-in itself; any other
+/// error (no connection) is temporary and signs nobody out.
 protocol TokenSource: Sendable {
     func token() async throws -> String
     func refreshed() async throws -> String
@@ -48,9 +50,25 @@ final class Account: TokenSource {
         return name
     }
 
-    func token() async throws -> String { try await client.session.accessToken }
+    func token() async throws -> String {
+        try await refusedMeansSignedOut { try await client.session.accessToken }
+    }
 
-    func refreshed() async throws -> String { try await client.refreshSession().accessToken }
+    func refreshed() async throws -> String {
+        try await refusedMeansSignedOut { try await client.refreshSession().accessToken }
+    }
+
+    /// No session, or the accounts answered 4xx to it (revoked, signed out everywhere): signed
+    /// out. Anything else, a network failure above all, is passed on as it is.
+    private func refusedMeansSignedOut(_ get: () async throws -> String) async throws -> String {
+        do {
+            return try await get()
+        } catch AuthError.sessionMissing {
+            throw APIError.signedOut
+        } catch let AuthError.api(_, _, _, response) where (400..<500).contains(response.statusCode) {
+            throw APIError.signedOut
+        }
+    }
 
     func signedOut() async { await signOut(everywhere: false) }
 
