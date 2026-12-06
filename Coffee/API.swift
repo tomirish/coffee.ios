@@ -69,6 +69,10 @@ struct SSEParser {
 }
 
 struct CoffeeAPI: Sendable {
+    /// The keeper, through the coffee Worker, which checks the sign-in (dev.tools
+    /// apps/coffee/worker). One for the screens and Siri alike, sharing one sign-in.
+    @MainActor static let live = CoffeeAPI(base: URL(string: "https://coffee-api.tomirish.net/")!, tokens: Account.shared)
+
     var base: URL
     var urlSession: URLSession = .shared
     /// Who is signed in; every request carries their token.

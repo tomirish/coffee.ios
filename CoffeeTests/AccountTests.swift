@@ -2,29 +2,57 @@ import Foundation
 import Testing
 @testable import Coffee
 
-/// Answers each request with the next reply in line, and remembers what it was sent.
+/// Answers each request with the next reply in line for its host, and remembers what it was
+/// sent. Each test gets its own host, so suites running side by side never share replies.
 final class Stub: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var replies: [(Int, String)] = []
-    nonisolated(unsafe) static var seen: [URLRequest] = []
+    nonisolated(unsafe) private static var replies: [String: [(Int, String)]] = [:]
+    nonisolated(unsafe) private static var sent: [String: [URLRequest]] = [:]
+    private static let lock = NSLock()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
-        Stub.seen.append(request)
-        let (code, body) = Stub.replies.removeFirst()
+        let host = request.url!.host()!
+        var request = request
+        if let stream = request.httpBodyStream {
+            request.httpBody = Data(reading: stream)
+        }
+        let (code, body) = Stub.lock.withLock {
+            Stub.sent[host, default: []].append(request)
+            return Stub.replies[host]!.removeFirst()
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    static func session(_ replies: [(Int, String)]) -> URLSession {
-        Stub.replies = replies
-        Stub.seen = []
+    /// A session and a base URL whose requests get these replies, in order.
+    static func make(_ replies: [(Int, String)]) -> (URLSession, URL) {
+        let host = "\(UUID().uuidString.lowercased()).example"
+        lock.withLock { Stub.replies[host] = replies }
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [Stub.self]
-        return URLSession(configuration: config)
+        return (URLSession(configuration: config), URL(string: "https://\(host)/")!)
+    }
+
+    static func seen(_ base: URL) -> [URLRequest] {
+        lock.withLock { sent[base.host()!] ?? [] }
+    }
+}
+
+extension Data {
+    init(reading stream: InputStream) {
+        self.init()
+        stream.open()
+        defer { stream.close() }
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let n = stream.read(&buffer, maxLength: buffer.count)
+            guard n > 0 else { break }
+            append(buffer, count: n)
+        }
     }
 }
 
@@ -39,29 +67,30 @@ actor FakeTokens: TokenSource {
     func signedOut() async { wasSignedOut = true }
 }
 
-@Suite(.serialized) struct SigningIn {
-    let base = URL(string: "https://coffee-api.example/")!
-
+@Suite struct SigningIn {
     @Test func everyRequestCarriesTheSignIn() async throws {
         let tokens = FakeTokens()
-        let api = CoffeeAPI(base: base, urlSession: Stub.session([(200, #"{"start": "04:45", "end": "08:30"}"#)]), tokens: tokens)
+        let (session, base) = Stub.make([(200, #"{"start": "04:45", "end": "08:30"}"#)])
+        let api = CoffeeAPI(base: base, urlSession: session, tokens: tokens)
         _ = try await api.get("routine", as: Routine.self)
-        #expect(Stub.seen.first?.value(forHTTPHeaderField: "Authorization") == "Bearer old")
+        #expect(Stub.seen(base).first?.value(forHTTPHeaderField: "Authorization") == "Bearer old")
     }
 
     @Test func aRetryAfterRefreshSucceeds() async throws {
         let tokens = FakeTokens()
-        let api = CoffeeAPI(base: base, urlSession: Stub.session([(401, #"{"error": "sign in"}"#), (200, #"{"start": "04:45", "end": "08:30"}"#)]), tokens: tokens)
+        let (session, base) = Stub.make([(401, #"{"error": "sign in"}"#), (200, #"{"start": "04:45", "end": "08:30"}"#)])
+        let api = CoffeeAPI(base: base, urlSession: session, tokens: tokens)
         let routine = try await api.get("routine", as: Routine.self)
         #expect(routine == Routine(start: "04:45", end: "08:30"))
         #expect(await tokens.refreshes == 1)
         #expect(await !tokens.wasSignedOut)
-        #expect(Stub.seen.last?.value(forHTTPHeaderField: "Authorization") == "Bearer fresh")
+        #expect(Stub.seen(base).last?.value(forHTTPHeaderField: "Authorization") == "Bearer fresh")
     }
 
     @Test func aRejectedRequestRefreshesOnceThenSignsOut() async {
         let tokens = FakeTokens()
-        let api = CoffeeAPI(base: base, urlSession: Stub.session([(401, #"{"error": "sign in"}"#), (401, #"{"error": "sign in"}"#)]), tokens: tokens)
+        let (session, base) = Stub.make([(401, #"{"error": "sign in"}"#), (401, #"{"error": "sign in"}"#)])
+        let api = CoffeeAPI(base: base, urlSession: session, tokens: tokens)
         await #expect(throws: APIError.signedOut) { try await api.send("POST", "session") }
         #expect(await tokens.refreshes == 1)
         #expect(await tokens.wasSignedOut)
@@ -71,7 +100,8 @@ actor FakeTokens: TokenSource {
         // Right after sign-up the account has no apps yet; once ISAC adds coffee, a refresh picks it up.
         let tokens = FakeTokens()
         let refusal = #"{"error": "This Apple account can't use Coffee"}"#
-        let api = CoffeeAPI(base: base, urlSession: Stub.session([(403, refusal), (403, refusal)]), tokens: tokens)
+        let (session, base) = Stub.make([(403, refusal), (403, refusal)])
+        let api = CoffeeAPI(base: base, urlSession: session, tokens: tokens)
         await #expect(throws: APIError(message: "This Apple account can't use Coffee")) { try await api.send("POST", "session") }
         #expect(await tokens.refreshes == 1)
         #expect(await !tokens.wasSignedOut)
@@ -88,7 +118,8 @@ actor OfflineTokens: TokenSource {
 @Test func beingOfflineNeverSignsAnyoneOut() async {
     // The session needed renewing while the phone had no connection: an error, not a sign-out.
     let tokens = OfflineTokens()
-    let api = CoffeeAPI(base: URL(string: "https://coffee-api.example/")!, urlSession: Stub.session([]), tokens: tokens)
+    let (session, base) = Stub.make([])
+    let api = CoffeeAPI(base: base, urlSession: session, tokens: tokens)
     await #expect(throws: URLError.self) { try await api.send("POST", "session") }
     #expect(await !tokens.wasSignedOut)
 }
@@ -102,7 +133,8 @@ actor RefusedTokens: TokenSource {
 
 @Test func aSignInTheAccountsRefuseSignsOut() async {
     let tokens = RefusedTokens()
-    let api = CoffeeAPI(base: URL(string: "https://coffee-api.example/")!, urlSession: Stub.session([]), tokens: tokens)
+    let (session, base) = Stub.make([])
+    let api = CoffeeAPI(base: base, urlSession: session, tokens: tokens)
     await #expect(throws: APIError.signedOut) { try await api.send("POST", "session") }
     #expect(await tokens.wasSignedOut)
 }

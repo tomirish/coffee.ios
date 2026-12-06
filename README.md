@@ -15,6 +15,24 @@ it warm. The app talks to the keeper's `/api/v1`, the same API the coffee websit
 Light and dark, one orange accent. On the iPhone Duo opened wide, the ring and the day sit side
 by side.
 
+## Signing in
+
+Sign in with Apple, once; the app stays signed in. Accounts are our family's own (a Supabase
+project); which apps each person may use is set in their account, and the coffee Worker in front
+of the keeper checks it on every request. The person button next to the greeting signs out of
+this iPhone, or everywhere for a lost phone. No Tailscale is needed on the phone.
+
+## Siri and Shortcuts
+
+Three actions, ready with no setup, that do what the screen does:
+
+- **"Make coffee in Coffee"**
+- **"Turn off coffee in Coffee"**
+- **"Coffee tomorrow in Coffee"**: Siri asks what time, and the usual end stays.
+
+Siri answers with what happened, or the keeper's own words when it couldn't (for example
+"Coffee is already on"). They use the app's sign-in, and work with the phone locked.
+
 ## Build and run
 
 Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
@@ -34,9 +52,6 @@ xcodebuild test -project Coffee.xcodeproj -scheme Coffee -destination 'platform=
 To put a new build on our phones: `scripts/testflight.sh` from a clean `main`. It goes to
 TestFlight internal testing only; the app is never submitted to the App Store.
 
-For now the app reaches the keeper at `https://coffee.tomirish.net` over Tailscale. Sign in
-with Apple and access from anywhere come later.
-
 ## Layout
 
 | Path | What |
@@ -44,5 +59,8 @@ with Apple and access from anywhere come later.
 | `Coffee/API.swift` | The keeper's API: models, requests, the live event stream |
 | `Coffee/Store.swift` | The app's state and actions; time formatting |
 | `Coffee/ContentView.swift` | The screen |
+| `Coffee/Account.swift` | Who is signed in: the session, its renewal, the Keychain |
+| `Coffee/SignInView.swift`, `Coffee/AccountView.swift` | Sign in with Apple; signing out |
+| `Coffee/Intents.swift` | Siri and Shortcuts |
 | `CoffeeTests/` | Tests |
 | `docs/superpowers/specs/` | Design |

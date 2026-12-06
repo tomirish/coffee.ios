@@ -3,8 +3,7 @@ import SwiftUI
 @main
 struct CoffeeApp: App {
     @State private var account = Account.shared
-    /// The keeper, through the coffee Worker, which checks the sign-in (dev.tools apps/coffee/worker).
-    @State private var store = Store(api: CoffeeAPI(base: URL(string: "https://coffee-api.tomirish.net/")!, tokens: Account.shared))
+    @State private var store = Store(api: .live)
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
