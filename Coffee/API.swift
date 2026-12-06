@@ -1,6 +1,6 @@
 import Foundation
 
-// The coffee keeper's /api/v1 (dev.tools apps/coffee/spec.md). Times are Unix seconds; the
+// The coffee keeper's /api/v1. Times are Unix seconds; the
 // routine and a day's plan take "HH:MM" strings.
 
 struct Session: Decodable, Equatable, Sendable {

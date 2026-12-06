@@ -1,5 +1,5 @@
 version: 2
-# COOLDOWN (dev.tools security programme S2): version updates wait 3 days (7 for a major), so a
+# COOLDOWN: version updates wait 3 days (7 for a major), so a
 # hijacked release is usually pulled before a PR could merge it. Security updates ignore it.
 updates:
   - package-ecosystem: github-actions

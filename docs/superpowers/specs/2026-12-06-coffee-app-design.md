@@ -1,8 +1,7 @@
 # Coffee app design
 
-Duet's design from the 2026-12-04/05 coffee app talks with Tom, relayed to ISAC on 2026-12-06
-(kept in claude.agent `proposals/2026-12-05-coffee-app.md`). The keeper side is dev.tools
-`docs/superpowers/specs/2026-12-06-coffee-duet-model-design.md`.
+Duet's design from the 2026-12-04/05 coffee app talks with Tom, relayed to ISAC on 2026-12-06.
+The keeper's side of it is designed with the keeper, which is not in this repository.
 
 ## Why
 
@@ -42,7 +41,7 @@ Developer Program active, team "Tom Irish".
 
 ## Order
 
-1. The keeper on Duet's model (dev.tools, done 2026-12-06).
+1. The keeper on Duet's model (done 2026-12-06).
 2. **This version:** the main screen on Tom's phone over Tailscale.
 3. coffee.tomirish.net restyled to match.
 4. Sign in with Apple and Julie's access through Cloudflare, with its own design and security

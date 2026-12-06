@@ -3,8 +3,8 @@
 [![CI](https://github.com/tomirish/coffee.ios/actions/workflows/ci.yml/badge.svg)](https://github.com/tomirish/coffee.ios/actions/workflows/ci.yml)
 
 An iPhone app for our kitchen coffee machine. The machine sits on a smart plug run by the coffee
-keeper (in `tomirish/dev.tools`, `apps/coffee`), which makes the morning's coffee on schedule and
-keeps it warm. The app talks to the keeper's `/api/v1`, the same API the website uses.
+keeper, a small service on our home server that makes the morning's coffee on schedule and keeps
+it warm. The app talks to the keeper's `/api/v1`, the same API the coffee website uses.
 
 - **The ring** is the control: tap to make coffee or turn it off. It shows Brewing, Warming,
   Waiting (the machine was switched off at the pot) or Off, live.
