@@ -17,6 +17,15 @@ import Testing
         #expect(Stub.seen(base).map { "\($0.httpMethod!) \($0.url!.path())" } == ["POST /api/v1/session"])
     }
 
+    @Test func makeCoffeeSendsJSONTheKeeperAccepts() async throws {
+        // The keeper answers 415 "send JSON" to a POST or PUT without a JSON body.
+        let (api, base) = api([(200, "{}")])
+        _ = await CoffeeActions.make(api)
+        let sent = try #require(Stub.seen(base).first)
+        #expect(sent.value(forHTTPHeaderField: "Content-Type") == "application/json")
+        #expect(sent.httpBody == Data("{}".utf8))
+    }
+
     @Test func turnOffEndsTheSession() async {
         let (api, base) = api([(200, "{}")])
         #expect(await CoffeeActions.turnOff(api) == "Coffee's off.")

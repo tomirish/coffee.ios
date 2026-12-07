@@ -88,9 +88,14 @@ struct CoffeeAPI: Sendable {
         var request = URLRequest(url: base.appending(path: "api/v1/" + path))
         request.httpMethod = method
         request.timeoutInterval = 15
+        // The keeper refuses a POST or PUT that is not JSON (415 "send JSON"), so one with
+        // nothing to say sends an empty object.
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
+        } else if method == "POST" || method == "PUT" {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data("{}".utf8)
         }
         return request
     }
