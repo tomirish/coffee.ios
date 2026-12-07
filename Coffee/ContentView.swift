@@ -3,17 +3,28 @@ import SwiftUI
 struct ContentView: View {
     let store: Store
     let account: Account
+    /// Space between each column and the fold.
+    private let foldGap: CGFloat = 24
 
     var body: some View {
+        // The account button lives in the toolbar, where iOS places and sizes it on every phone.
+        NavigationStack {
         GeometryReader { geometry in
+            let insets = geometry.safeAreaInsets
             ScrollView {
-                // The Duo opened wide: the ring on the left, the day on the right.
                 if geometry.size.width >= 640 {
-                    HStack(alignment: .top, spacing: 32) {
-                        NowColumn(store: store, account: account).frame(maxWidth: .infinity)
-                        DayColumn(store: store).frame(maxWidth: .infinity)
+                    // The Duo opened wide: the ring on the left half, the day on the right. The
+                    // fold is the middle of the whole screen, not of the safe area: the status bar
+                    // runs down the right edge and would pull a safe-area middle off the fold.
+                    let fold = (geometry.size.width + insets.leading + insets.trailing) / 2 - insets.leading
+                    HStack(alignment: .top, spacing: foldGap * 2) {
+                        NowColumn(store: store, account: account)
+                            .frame(width: fold - foldGap - 24)
+                        DayColumn(store: store)
+                            .frame(width: geometry.size.width - fold - foldGap - 24)
                     }
-                    .padding(24)
+                    .padding(.vertical, 24)
+                    .padding(.leading, 24)
                 } else {
                     VStack(spacing: 28) {
                         NowColumn(store: store, account: account)
@@ -24,8 +35,26 @@ struct ContentView: View {
             }
         }
         .background(Color(.systemGroupedBackground))
-        .tint(.accentColor)
         .refreshable { await store.refresh() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { AccountButton(account: account) }
+        }
+        }
+        .tint(.accentColor)
+    }
+}
+
+/// The person button: who is signed in, and signing out.
+struct AccountButton: View {
+    let account: Account
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: {
+            Image(systemName: "person.crop.circle")
+        }
+        .accessibilityLabel("Account")
+        .sheet(isPresented: $showing) { AccountView(account: account) }
     }
 }
 
@@ -34,20 +63,12 @@ struct ContentView: View {
 struct NowColumn: View {
     let store: Store
     let account: Account
-    @State private var showingAccount = false
 
     var body: some View {
         VStack(spacing: 20) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(Clock.greeting(hour: Calendar.current.component(.hour, from: .now), name: account.name))
-                    .font(.largeTitle.bold())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { showingAccount = true } label: {
-                    Image(systemName: "person.crop.circle").font(.title2)
-                }
-                .accessibilityLabel("Account")
-            }
-            .sheet(isPresented: $showingAccount) { AccountView(account: account) }
+            Text(Clock.greeting(hour: Calendar.current.component(.hour, from: .now), name: account.name))
+                .font(.largeTitle.bold())
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             Button { Task { await store.toggle() } } label: {
                 Ring(session: store.session)
@@ -194,11 +215,14 @@ struct DayColumn: View {
                 if store.today.isEmpty {
                     Text("Nothing yet today").foregroundStyle(.secondary)
                 } else {
-                    ForEach(store.today, id: \.self) { item in
-                        HStack {
-                            Text(Clock.time(item.ts)).monospacedDigit().foregroundStyle(.secondary)
-                                .frame(width: 84, alignment: .leading)
-                            Text(item.text)
+                    // The time column is as wide as its widest time, at any text size.
+                    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
+                        ForEach(store.today, id: \.self) { item in
+                            GridRow {
+                                Text(Clock.time(item.ts)).monospacedDigit().foregroundStyle(.secondary)
+                                    .lineLimit(1).fixedSize()
+                                Text(item.text)
+                            }
                         }
                     }
                 }
