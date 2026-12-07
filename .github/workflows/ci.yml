@@ -25,4 +25,4 @@ jobs:
           sim=$(xcrun simctl list devices available -j \
             | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcodebuild test -project Coffee.xcodeproj -scheme Coffee \
-            -destination "id=$sim" CODE_SIGNING_ALLOWED=NO
+            -destination "id=$sim" -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO

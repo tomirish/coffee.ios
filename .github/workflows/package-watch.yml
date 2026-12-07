@@ -1,0 +1,35 @@
+name: Package watch
+
+# Weekly: fails when supabase-swift has a release newer than the version pinned in
+# Package.resolved. Builds never move to a new version by themselves, so this run is the reminder.
+on:
+  schedule:
+    - cron: "0 15 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the pinned Supabase with its latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pinned=$(jq -r '.pins[] | select(.identity == "supabase-swift") | .state.version' \
+            Coffee.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)
+          latest=$(gh api repos/supabase/supabase-swift/releases/latest --jq .tag_name)
+          latest=${latest#v}
+          echo "supabase-swift: pinned $pinned, latest $latest"
+          if [ -z "$pinned" ] || [ "$pinned" = null ] || [ -z "$latest" ]; then
+            echo "::error::could not read the pinned or the latest version"; exit 1
+          fi
+          if [ "$pinned" != "$latest" ]; then
+            echo "::error::supabase-swift $latest is out (pinned $pinned): update it as CLAUDE.md says"; exit 1
+          fi

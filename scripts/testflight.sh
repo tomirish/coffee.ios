@@ -16,7 +16,7 @@ rm -rf "$out"
 
 xcodegen -q
 xcodebuild archive -project Coffee.xcodeproj -scheme Coffee -destination generic/platform=iOS \
-  -archivePath "$out/Coffee.xcarchive" -allowProvisioningUpdates -quiet \
+  -archivePath "$out/Coffee.xcarchive" -allowProvisioningUpdates -disableAutomaticPackageResolution -quiet \
   CURRENT_PROJECT_VERSION="$build"
 xcodebuild -exportArchive -archivePath "$out/Coffee.xcarchive" -exportPath "$out" \
   -exportOptionsPlist scripts/export-options.plist -allowProvisioningUpdates
