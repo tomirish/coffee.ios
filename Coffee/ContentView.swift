@@ -211,24 +211,6 @@ struct DayColumn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Card(title: "Today") {
-                if store.today.isEmpty {
-                    Text("Nothing yet today").foregroundStyle(.secondary)
-                } else {
-                    // The time column is as wide as its widest time, at any text size.
-                    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
-                        ForEach(store.today, id: \.self) { item in
-                            GridRow {
-                                Text(Clock.time(item.ts)).monospacedDigit().foregroundStyle(.secondary)
-                                    .lineLimit(1).fixedSize()
-                                Text(item.text).fixedSize(horizontal: false, vertical: true) // wraps; a Grid row would truncate
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-                }
-            }
-
             if let day = store.tomorrow {
                 Card(title: tomorrowTitle(day)) {
                     Toggle("Coffee \(tomorrowTitle(day).lowercased())", isOn: Binding(
@@ -250,41 +232,104 @@ struct DayColumn: View {
                     if day.changed {
                         Button("Back to the usual") { Task { await store.backToUsual() } }
                     }
+                    // The next morning first, the full schedule one tap away (the Health app's
+                    // sleep schedule does the same).
+                    if let routine = store.routine {
+                        Divider()
+                        usualRow(routine)
+                    }
                 }
                 .disabled(store.busy)
             }
 
-            if let routine = store.routine {
-                Card(title: "Usual") {
-                    if editingUsual {
-                        DatePicker("Weekdays from", selection: $usualStart, displayedComponents: .hourAndMinute)
-                        DatePicker("Until", selection: $usualEnd, displayedComponents: .hourAndMinute)
-                        Button("Done") {
+            // Only before the plan loads: the schedule is otherwise a row in the Tomorrow card.
+            if store.tomorrow == nil, let routine = store.routine {
+                Card(title: "Usual") { usualRow(routine) }
+            }
+
+            TodayCard(items: store.today)
+        }
+    }
+
+    private func usualRow(_ routine: Routine) -> some View {
+        Button {
+            usualStart = Clock.date(hhmm: routine.start)
+            usualEnd = Clock.date(hhmm: routine.end)
+            editingUsual = true
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Usual schedule")
+                    Text("Weekdays \(Clock.time(hhmm: routine.start)) – \(Clock.time(hhmm: routine.end))")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $editingUsual) {
+            NavigationStack {
+                Form {
+                    Section {
+                        DatePicker("Starts at", selection: $usualStart, displayedComponents: .hourAndMinute)
+                        DatePicker("Stays warm until", selection: $usualEnd, displayedComponents: .hourAndMinute)
+                    } footer: {
+                        Text("Weekdays. Weekends stay off.")
+                    }
+                }
+                .navigationTitle("Usual schedule")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editingUsual = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
                             editingUsual = false
                             Task { await store.setRoutine(start: usualStart, end: usualEnd) }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Weekdays \(Clock.time(hhmm: routine.start)) – \(Clock.time(hhmm: routine.end))")
-                                Text("Weekends off").foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Edit") {
-                                usualStart = Clock.date(hhmm: routine.start)
-                                usualEnd = Clock.date(hhmm: routine.end)
-                                editingUsual = true
-                            }
                         }
                     }
                 }
             }
+            .presentationDetents([.medium])
         }
     }
 
     private func tomorrowTitle(_ day: Day) -> String {
         Clock.noon(of: day.date).map(Calendar.current.isDateInToday) == true ? "This morning" : "Tomorrow"
+    }
+}
+
+/// Today's events, last on the screen and folded to the latest one: history, checked now and then.
+/// Newest first, like any activity log, so the folded line stays put when the card opens.
+struct TodayCard: View {
+    let items: [TodayItem]
+    @State private var expanded = false
+
+    var body: some View {
+        Card(title: "Today") {
+            if let latest = items.last {
+                let newestFirst = Array(items.reversed())
+                // The time column is as wide as its widest time, at any text size.
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
+                    ForEach(expanded ? newestFirst : [latest], id: \.self) { item in
+                        GridRow {
+                            Text(Clock.time(item.ts)).monospacedDigit().foregroundStyle(.secondary)
+                                .lineLimit(1).fixedSize()
+                            Text(item.text).fixedSize(horizontal: false, vertical: true) // wraps; a Grid row would truncate
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                if items.count > 1 {
+                    Button(expanded ? "Show less" : "Show all \(items.count)") {
+                        withAnimation { expanded.toggle() }
+                    }
+                }
+            } else {
+                Text("Nothing yet today").foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
