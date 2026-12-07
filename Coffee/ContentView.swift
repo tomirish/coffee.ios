@@ -17,14 +17,15 @@ struct ContentView: View {
                     // fold is the middle of the whole screen, not of the safe area: the status bar
                     // runs down the right edge and would pull a safe-area middle off the fold.
                     let fold = (geometry.size.width + insets.leading + insets.trailing) / 2 - insets.leading
+                    // Both halves as wide as the narrower one (the status bar takes the right
+                    // edge), so the two sit mirrored around the hinge.
+                    let side = min(fold, geometry.size.width - fold) - foldGap - 24
                     HStack(alignment: .top, spacing: foldGap * 2) {
-                        NowColumn(store: store, account: account)
-                            .frame(width: fold - foldGap - 24)
-                        DayColumn(store: store)
-                            .frame(width: geometry.size.width - fold - foldGap - 24)
+                        NowColumn(store: store, account: account).frame(width: side)
+                        DayColumn(store: store).frame(width: side)
                     }
                     .padding(.vertical, 24)
-                    .padding(.leading, 24)
+                    .padding(.leading, fold - foldGap - side)
                 } else {
                     VStack(spacing: 28) {
                         NowColumn(store: store, account: account)
