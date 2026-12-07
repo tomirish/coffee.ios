@@ -221,7 +221,7 @@ struct DayColumn: View {
                             GridRow {
                                 Text(Clock.time(item.ts)).monospacedDigit().foregroundStyle(.secondary)
                                     .lineLimit(1).fixedSize()
-                                Text(item.text)
+                                Text(item.text).fixedSize(horizontal: false, vertical: true) // wraps; a Grid row would truncate
                             }
                         }
                     }
