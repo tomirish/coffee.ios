@@ -5,6 +5,7 @@ struct ContentView: View {
     let account: Account
     /// Space between each column and the fold.
     private let foldGap: CGFloat = 24
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         // The account button lives in the toolbar, where iOS places and sizes it on every phone.
@@ -24,7 +25,7 @@ struct ContentView: View {
                         NowColumn(store: store, account: account).frame(width: side)
                         DayColumn(store: store).frame(width: side)
                     }
-                    .padding(.vertical, 24)
+                    .padding(.vertical, verticalSizeClass == .compact ? 8 : 24)
                     .padding(.leading, fold - foldGap - side)
                 } else {
                     VStack(spacing: 28) {
@@ -64,15 +65,21 @@ struct AccountButton: View {
 struct NowColumn: View {
     let store: Store
     let account: Account
+    /// A phone turned sideways: no greeting (iOS drops its own large titles there too) and a smaller
+    /// ring, so the ring and the button fit the height.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var short: Bool { verticalSizeClass == .compact }
 
     var body: some View {
-        VStack(spacing: 20) {
-            Text(Clock.greeting(hour: Calendar.current.component(.hour, from: .now), name: account.name))
-                .font(.largeTitle.bold())
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: short ? 12 : 20) {
+            if !short {
+                Text(Clock.greeting(hour: Calendar.current.component(.hour, from: .now), name: account.name))
+                    .font(.largeTitle.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             Button { Task { await store.toggle() } } label: {
-                Ring(session: store.session)
+                Ring(session: store.session, size: short ? 180 : 260)
             }
             .buttonStyle(.plain)
             .disabled(!canToggle)
@@ -132,27 +139,29 @@ struct NowColumn: View {
 
 struct Ring: View {
     let session: Session?
+    var size: CGFloat = 260
+    private var small: Bool { size < 260 }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
             ZStack {
-                Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 18)
+                Circle().stroke(Color.secondary.opacity(0.2), lineWidth: small ? 14 : 18)
                 Circle()
                     .trim(from: 0, to: progress(at: context.date))
                     .stroke(Color.accentColor.opacity(state == "waiting" ? 0.35 : 1),
-                            style: StrokeStyle(lineWidth: 18, lineCap: .round))
+                            style: StrokeStyle(lineWidth: small ? 14 : 18, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.easeInOut, value: progress(at: context.date))
                 VStack(spacing: 6) {
                     Image(systemName: "cup.and.heat.waves.fill")
-                        .font(.system(size: 40))
+                        .font(.system(size: small ? 30 : 40))
                         .foregroundStyle(hot ? Color.accentColor : Color.secondary)
-                    Text(title).font(.title.bold())
-                    Text(caption).font(.subheadline).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center).padding(.horizontal, 36)
+                    Text(title).font(small ? .title2.bold() : .title.bold())
+                    Text(caption).font(small ? .footnote : .subheadline).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).padding(.horizontal, small ? 24 : 36)
                 }
             }
-            .frame(width: 260, height: 260)
+            .frame(width: size, height: size)
             .padding(9)
         }
     }
