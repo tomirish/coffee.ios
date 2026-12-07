@@ -11,6 +11,8 @@ SwiftUI iPhone app over the coffee keeper's `/api/v1` (dev.tools `apps/coffee/sp
 - Tom's phone is an iPhone Duo (iPhone19,4). Install: build with `-destination 'id=<udid>' -allowProvisioningUpdates`,
   then `xcrun devicectl device install app` and `device process launch`. Team "Tom Irish" is in `project.yml`.
 - The Duo simulator has two displays: `xcrun simctl io <sim> screenshot --display=1 <file>`.
+- Screenshot the phone: `scripts/screenshot.sh <file.png>`. It captures whichever screen is lit;
+  devicectl's default is the cover screen, which is black while the Duo is open.
 - Public repo: no secrets or personal data in the tree. The only hostnames are the app's own
   public endpoints: `coffee.tomirish.net`, `coffee-api.tomirish.net` and the accounts' Supabase
   URL (with its publishable key, public by design).
