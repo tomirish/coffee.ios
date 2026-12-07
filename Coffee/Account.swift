@@ -32,7 +32,7 @@ final class Account: TokenSource {
     private let client: AuthClient
 
     init() {
-        client = AuthClient(url: Accounts.url, headers: ["apikey": Accounts.key], localStorage: DeviceKeychain())
+        client = AuthClient(url: Accounts.url, headers: ["apikey": Accounts.key], localStorage: DeviceKeychain(), logger: nil)
         let session = client.currentSession
         signedIn = session != nil
         name = Self.name(of: session)
