@@ -54,6 +54,9 @@ final class Store {
     /// True while the live stream is open.
     private(set) var live = false
     private(set) var message: String?
+    /// Why the Worker refuses this account (its 403), shown in place of "Connecting…": a
+    /// signed-in account without Coffee otherwise waits there for ever (2026-12-06).
+    private(set) var refusal: String?
     private(set) var busy = false
 
     private let api: CoffeeAPI
@@ -105,7 +108,7 @@ final class Store {
 
     /// Reads everything once: after a write, and while the stream is down.
     func refresh() async {
-        async let session = try? api.get("session", as: Session.self)
+        async let session = readSession()
         async let today = try? api.get("today", as: [TodayItem].self)
         async let days = try? api.get("days", as: [Day].self)
         async let routine = try? api.get("routine", as: Routine.self)
@@ -114,6 +117,20 @@ final class Store {
         if let value = results.1 { self.today = value }
         if let value = results.2 { self.days = value }
         if let value = results.3 { self.routine = value }
+    }
+
+    /// The session, noting a refusal of the account itself; any other failure is only a miss.
+    private func readSession() async -> Session? {
+        do {
+            let value = try await api.get("session", as: Session.self)
+            refusal = nil
+            return value
+        } catch let error as APIError where error.status == 403 {
+            refusal = error.message
+            return nil
+        } catch {
+            return nil
+        }
     }
 
     // MARK: Actions

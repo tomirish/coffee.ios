@@ -55,7 +55,7 @@ private let daysJSON = #"[{"date": "2026-12-07", "label": "Monday", "weekday": t
 
 @Test func anErrorReplyGivesTheKeepersWords() throws {
     let response = HTTPURLResponse(url: URL(string: "https://example.invalid/")!, statusCode: 409, httpVersion: nil, headerFields: nil)!
-    #expect(throws: APIError(message: "Switch on the machine to brew")) {
+    #expect(throws: APIError(message: "Switch on the machine to brew", status: 409)) {
         try CoffeeAPI.check(Data(#"{"error": "Switch on the machine to brew"}"#.utf8), response)
     }
 }

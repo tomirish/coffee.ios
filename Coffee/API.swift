@@ -43,6 +43,8 @@ struct DayPlan: Encodable, Sendable {
 
 struct APIError: Error, Equatable, LocalizedError {
     var message: String
+    /// The HTTP status, when the error is an answer: 403 means this account can't use Coffee.
+    var status: Int?
     var errorDescription: String? { message }
 
     /// The sign-in was refused even after a refresh: the app goes back to its sign-in screen.
@@ -147,7 +149,7 @@ struct CoffeeAPI: Sendable {
         guard (200..<300).contains(http.statusCode) else {
             struct Body: Decodable { var error: String }
             let text = (try? decoder.decode(Body.self, from: data))?.error
-            throw APIError(message: text ?? "The keeper answered \(http.statusCode)")
+            throw APIError(message: text ?? "The keeper answered \(http.statusCode)", status: http.statusCode)
         }
     }
 

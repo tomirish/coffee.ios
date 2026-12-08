@@ -120,6 +120,8 @@ struct NowColumn: View {
 
             if let message = store.message {
                 Text(message).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+            } else if let refusal = store.refusal {
+                Text(refusal).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else if !store.live {
                 Text(store.session == nil ? "Connecting to the keeper…" : "Reconnecting…")
                     .font(.footnote).foregroundStyle(.secondary)

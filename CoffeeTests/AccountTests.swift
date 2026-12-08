@@ -102,9 +102,18 @@ actor FakeTokens: TokenSource {
         let refusal = #"{"error": "This Apple account can't use Coffee"}"#
         let (session, base) = Stub.make([(403, refusal), (403, refusal)])
         let api = CoffeeAPI(base: base, urlSession: session, tokens: tokens)
-        await #expect(throws: APIError(message: "This Apple account can't use Coffee")) { try await api.send("POST", "session") }
+        await #expect(throws: APIError(message: "This Apple account can't use Coffee", status: 403)) { try await api.send("POST", "session") }
         #expect(await tokens.refreshes == 1)
         #expect(await !tokens.wasSignedOut)
+    }
+
+    @Test func theStoreShowsTheRefusalInsteadOfConnecting() async {
+        // 2026-12-06: an account without Coffee sat on "Connecting to the keeper..." for ever.
+        let refusal = #"{"error": "This Apple account can't use Coffee"}"#
+        let (session, base) = Stub.make(Array(repeating: (403, refusal), count: 8))
+        let store = await Store(api: CoffeeAPI(base: base, urlSession: session, tokens: FakeTokens()))
+        await store.refresh()
+        #expect(await store.refusal == "This Apple account can't use Coffee")
     }
 }
 
