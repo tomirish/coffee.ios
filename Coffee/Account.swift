@@ -58,16 +58,22 @@ final class Account: TokenSource {
         try await refusedMeansSignedOut { try await client.refreshSession().accessToken }
     }
 
-    /// No session, or the accounts answered 4xx to it (revoked, signed out everywhere): signed
-    /// out. Anything else, a network failure above all, is passed on as it is.
+    /// No session, or the accounts refused it (revoked, signed out everywhere): signed out.
+    /// Anything else, a network failure above all, is passed on as it is.
     private func refusedMeansSignedOut(_ get: () async throws -> String) async throws -> String {
         do {
             return try await get()
         } catch AuthError.sessionMissing {
             throw APIError.signedOut
-        } catch let AuthError.api(_, _, _, response) where (400..<500).contains(response.statusCode) {
+        } catch let AuthError.api(_, _, _, response) where Self.refuses(response.statusCode) {
             throw APIError.signedOut
         }
+    }
+
+    /// A 4xx is a refusal of the session, except 408 and 429: a timeout or "too many requests"
+    /// says to try later, and must never sign anyone out (sign-in review, 2026-12-06).
+    nonisolated static func refuses(_ status: Int) -> Bool {
+        (400..<500).contains(status) && ![408, 429].contains(status)
     }
 
     func signedOut() async { await signOut(everywhere: false) }

@@ -67,6 +67,11 @@ actor FakeTokens: TokenSource {
     func signedOut() async { wasSignedOut = true }
 }
 
+@Test(arguments: [(400, true), (401, true), (403, true), (408, false), (429, false), (500, false), (200, false)])
+func onlyARealRefusalSignsOut(status: Int, signsOut: Bool) {
+    #expect(Account.refuses(status) == signsOut)
+}
+
 @Suite struct SigningIn {
     @Test func everyRequestCarriesTheSignIn() async throws {
         let tokens = FakeTokens()
