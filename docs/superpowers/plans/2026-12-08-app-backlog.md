@@ -19,16 +19,57 @@ A TestFlight build stops opening 90 days after upload. Two halves:
   old, and when the series is missing (never recorded). Reading Apple's own build list would need
   an App Store Connect API key; the local record needs nothing and is what matters (did *we*
   upload).
-- **Re-upload every 60 days.** Build number from the date (`date +%Y%m%d%H`), not
-  `git rev-list --count`: a re-upload of the same commit must still be higher than the last. The
-  date is higher than today's commit count (~100), so the switch is safe once. A launch agent runs
-  it from a clean worktree of `origin/main`, like the nightly checks.
+- **Keep a build current: re-plan, 2026-12-09, for review.** The age alert stays the trigger;
+  ISAC uploads when it fires. No scheduled job.
 
-**Signing (solved 2026-12-09):** uploads use the App Store Connect API key from 1Password and the
-Mac's own distribution certificate and profile, so no Xcode sign-in is involved. Still unproven:
-whether a launch agent can read the key with `op` and use the login keychain with no one at the
-Mac; try it once by hand (kickstart) before scheduling. The certificate and the `Coffee App
-Store` profile expire 2027-12-09: the age alert should also warn ahead of that date.
+  **What the docs say and what is true today (checked 2026-12-09):**
+  - `scripts/testflight.sh` numbers a build by commit count (`git rev-list --count HEAD`, 29
+    today). Re-uploading the same commit repeats the number, and App Store Connect refuses a
+    duplicate, so a refresh with nothing new to ship cannot be uploaded today. This is the one
+    real bug.
+  - The upload needs `op` (the API key) and the login keychain (the distribution certificate).
+    No Mac launch agent reads 1Password today: the Mac's service-account token lives only in
+    Tom's shell config and Claude Code's settings (dev.tools `docs/gotchas/secrets.md`). A
+    scheduled job would need that token in a third place, readable by launchd, and the Mac
+    awake and logged in on the day.
+  - `coffee-testflight-stale` fires at 75 days, 15 before the build stops opening, and its text
+    already says to run `scripts/testflight.sh`. The latest upload (12-09 01:35) predates the Duo
+    layout fix (35de213), so one upload is due anyway.
+
+  **Why not the 60-day launch agent first planned:** it spreads a live secret to a new place,
+  for a job that runs about six times a year and that ISAC can do on request in minutes, with
+  15 days of warning. If missed alerts ever become the problem, revisit.
+
+  **Change (coffee.ios):** `scripts/testflight.sh` numbers each build by its upload time,
+  `date -u +%Y%m%d%H%M` (for example 202612091530). That is always higher than the last, including
+  a re-upload of the same commit, and it beats today's 29, so the switch is safe once. It stays a
+  single integer, as `CFBundleVersion` needs, but 12 digits is past 2^31, and whether App Store
+  Connect allows that is not checked yet: if the upload refuses it, use `%y%m%d%H%M` (10 digits,
+  2612091530, under 2^31). The comment and README describe the new number.
+
+  **Change (dev.tools):** the rule's description (`network.yaml`, `coffee-testflight-stale`)
+  becomes "Ask ISAC to upload a new build; or run scripts/testflight.sh from a clean main in
+  coffee.ios". Comment-only for the receiver; it needs `deploy rpi --restart grafana`, done only
+  when no alert is waiting for its RESOLVED.
+
+  **Tests:** coffee.ios has no tests for scripts (none exist for `testflight.sh` or
+  `screenshot.sh`), and the change is one line. The proof is the live upload. dev.tools: the
+  rule suites (`test_alert_facts.py` and others) run in `checks.sh --scope`.
+
+  **Live test (end to end):** run `scripts/testflight.sh` on main (with the Duo fix). It passes
+  when the upload succeeds with a date build number, `testflight-last-upload` is updated, and
+  the build shows in the TestFlight app on Tom's phone. **Cost: Apple emails Tom and Julie "ready
+  to test"** unless they have turned that off first (the plan in
+  `docs/superpowers/plans/2026-12-09-testflight-emails.md`). Tom says when.
+
+  **ECHO:** heads-up before the upload. `coffee_testflight_last_upload_timestamp_seconds` jumps to
+  now: expected, and no alert. The Grafana restart for the rule text is announced, timed, and has
+  nothing waiting to resolve. Nothing to put in the ledger: no watched file changes on the RPi or
+  NAS. "Done" afterward.
+
+  **Docs:** README's TestFlight section (build number, and "ask ISAC when the alert fires"); the
+  design spec if it names the build number; `testflight.sh`'s header comment; this section is
+  pruned and the todo closed once the live test passes.
 
 ## 2. Xcode's "Update to recommended settings"
 
