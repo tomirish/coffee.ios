@@ -57,11 +57,13 @@ Calls ISAC made, open to change:
 - **SwiftUI, XcodeGen.** The Xcode project is generated from `project.yml`, so the repo holds
   readable text and no project file merges.
 - **Greeting without a name** until Sign in with Apple says who is holding the phone.
-- **The Duo split is a SwiftUI layout:** two columns when the window is at least 640 points
-  wide. Apple's split API, `UIArrangementViewController` (UIKit, iOS 27.1), comes later.
+- **The Duo split is Apple's:** when the window is at least 640 points wide, a
+  `UIArrangementViewController` split (UIKit, iOS 27.1) hosts the ring half and the day half;
+  SwiftUI has no arrangement view. The hand-built fold layout was dropped (Tom, 2026-12-09).
 - **No sign-in, no secrets:** the keeper's name is tailnet-only for now, so the app needs
   Tailscale on the phone.
-- **iOS 18 minimum**, so CI's runners build it.
+- **iOS 27.1 minimum** (Tom, 2026-12-09: "Drop the old code"), for the split. Every phone on
+  TestFlight needs 27.1 or later.
 
 ## Distribution (Tom, 2026-12-06)
 

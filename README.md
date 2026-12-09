@@ -13,7 +13,7 @@ it warm. The app talks to the keeper's `/api/v1`, the same API the coffee websit
   stays warm. **Usual**: the weekday times.
 
 Light and dark, one orange accent. On the iPhone Duo opened wide, the ring and the day sit side
-by side.
+by side, through Apple's split (`UIArrangementViewController`). Needs iOS 27.1 or later.
 
 ## Signing in
 

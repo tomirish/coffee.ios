@@ -3,7 +3,7 @@ name: Coffee
 options:
   bundleIdPrefix: net.tomirish
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "27.1"
 packages:
   # Sign in with Apple through Supabase: only its Auth library (sessions, refresh, sign-out).
   Supabase:

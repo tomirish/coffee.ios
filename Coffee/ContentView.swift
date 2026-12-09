@@ -3,46 +3,78 @@ import SwiftUI
 struct ContentView: View {
     let store: Store
     let account: Account
-    /// Space between each column and the fold.
-    private let foldGap: CGFloat = 24
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         // The account button lives in the toolbar, where iOS places and sizes it on every phone.
         NavigationStack {
         GeometryReader { geometry in
-            let insets = geometry.safeAreaInsets
-            ScrollView {
-                if geometry.size.width >= 640 {
-                    // The Duo opened wide: the ring on the left half, the day on the right. The
-                    // fold is the middle of the whole screen, not of the safe area: the status bar
-                    // runs down the right edge and would pull a safe-area middle off the fold.
-                    let fold = (geometry.size.width + insets.leading + insets.trailing) / 2 - insets.leading
-                    // Both halves as wide as the narrower one (the status bar takes the right
-                    // edge), so the two sit mirrored around the hinge.
-                    let side = min(fold, geometry.size.width - fold) - foldGap - 24
-                    HStack(alignment: .top, spacing: foldGap * 2) {
-                        NowColumn(store: store, account: account).frame(width: side)
-                        DayColumn(store: store).frame(width: side)
-                    }
-                    .padding(.vertical, verticalSizeClass == .compact ? 8 : 24)
-                    .padding(.leading, fold - foldGap - side)
-                } else {
+            if geometry.size.width >= 640 {
+                // The Duo opened wide: Apple's split puts the ring on one side of the fold and
+                // the day on the other, and owns the fold, the insets and the resizing.
+                DuoSplit(
+                    primary: Pane(store: store) { NowColumn(store: store, account: account) },
+                    secondary: Pane(store: store) { DayColumn(store: store) }
+                )
+                .ignoresSafeArea(edges: .bottom)
+            } else {
+                Pane(store: store) {
                     VStack(spacing: 28) {
                         NowColumn(store: store, account: account)
                         DayColumn(store: store)
                     }
-                    .padding(20)
                 }
             }
         }
-        .background(Color(.systemGroupedBackground))
-        .refreshable { await store.refresh() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { AccountButton(account: account) }
         }
         }
         .tint(.accentColor)
+    }
+}
+
+/// One scrolling pane: the grouped background, pull to refresh, and the page padding.
+struct Pane<Content: View>: View {
+    let store: Store
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            content.padding(20)
+        }
+        .background(Color(.systemGroupedBackground))
+        .refreshable { await store.refresh() }
+    }
+}
+
+/// The open Duo's two halves through `UIArrangementViewController` (iOS 27.1): a split, half each.
+/// SwiftUI has no arrangement view of its own, so each half is hosted.
+struct DuoSplit<Primary: View, Secondary: View>: UIViewControllerRepresentable {
+    let primary: Primary
+    let secondary: Secondary
+
+    func makeUIViewController(context: Context) -> UIArrangementViewController {
+        let arrangement = UIArrangementViewController()
+        arrangement.setViewController(host(primary), for: .primary)
+        arrangement.setViewController(host(secondary), for: .secondary)
+        var split = UISplitArrangement.split.axes(.horizontal)
+        var half = split.defaultViewProperties
+        half.width.preferred = .fractional(0.5)
+        split.setViewProperties(half, for: .primary)
+        split.setViewProperties(half, for: .secondary)
+        arrangement.updateArrangement(split)
+        return arrangement
+    }
+
+    func updateUIViewController(_ arrangement: UIArrangementViewController, context: Context) {
+        (arrangement.viewController(for: .primary) as? UIHostingController<Primary>)?.rootView = primary
+        (arrangement.viewController(for: .secondary) as? UIHostingController<Secondary>)?.rootView = secondary
+    }
+
+    private func host<V: View>(_ view: V) -> UIHostingController<V> {
+        let host = UIHostingController(rootView: view)
+        host.view.backgroundColor = .clear
+        return host
     }
 }
 

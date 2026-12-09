@@ -39,18 +39,6 @@ check the warning is gone and the tests pass.
 **Blocker:** the list is only shown in Xcode's UI. Needs Xcode on screen (computer use, with Tom's
 OK for the app) or Tom reading out the list.
 
-## 3. Native Duo split
-
-Move the open-Duo layout from the hand-built two halves (`ContentView.swift`, the fold maths) to
-`UIArrangementViewController` (UIKit, iOS 27.1): ring primary, today and schedule secondary,
-hosted from SwiftUI with `UIViewControllerRepresentable`. Check the halves in the iPhone Duo
-simulator (both displays: `xcrun simctl io <sim> screenshot --display=1`) and on Tom's phone.
-
-**Blocker:** the minimum is iOS 18.0 (`project.yml`). Either raise it to 27.1 (Tom's phone
-meets it, but every other phone on TestFlight must too) or keep today's layout as the fallback
-behind `if #available(iOS 27.1, *)`. I'd keep the fallback: it already works. Then a few hours of
-UIKit work.
-
 ## 4. Rename the app
 
 Change `CFBundleDisplayName` (and the product name, if wanted) in `project.yml`. Candidates from
