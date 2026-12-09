@@ -22,11 +22,11 @@ A TestFlight build stops opening 90 days after upload. Two halves:
   date is higher than today's commit count (~100), so the switch is safe once. A launch agent runs
   it from a clean worktree of `origin/main`, like the nightly checks.
 
-**Blocker:** unattended signing. `-allowProvisioningUpdates` signs through the Apple account
-Xcode is logged in to; whether that works from a launch agent with no one at the Mac is
-unproven. Try it once by hand from a launch agent (kickstart) before scheduling. If it needs the
-GUI, the fallback is an App Store Connect API key (`-authenticationKeyPath`), which Tom creates in
-App Store Connect (an admin step, then stored in 1Password, admin tier).
+**Signing (solved 2026-12-09):** uploads use the App Store Connect API key from 1Password and the
+Mac's own distribution certificate and profile, so no Xcode sign-in is involved. Still unproven:
+whether a launch agent can read the key with `op` and use the login keychain with no one at the
+Mac; try it once by hand (kickstart) before scheduling. The certificate and the `Coffee App
+Store` profile expire 2027-12-09: the age alert should also warn ahead of that date.
 
 ## 2. Xcode's "Update to recommended settings"
 

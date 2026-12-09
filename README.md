@@ -50,7 +50,10 @@ xcodebuild test -project Coffee.xcodeproj -scheme Coffee -destination 'platform=
 ```
 
 To put a new build on our phones: `scripts/testflight.sh` from a clean `main`. It goes to
-TestFlight internal testing only; the app is never submitted to the App Store.
+TestFlight internal testing only; the app is never submitted to the App Store. No Xcode sign-in
+is needed: it uploads with the App Store Connect API key in 1Password (`App Store Connect Write -
+TestFlight upload key`) and signs with the Apple Distribution certificate in the Mac's keychain
+and the `Coffee App Store` profile, both expiring 2027-12-09.
 
 ## Layout
 
