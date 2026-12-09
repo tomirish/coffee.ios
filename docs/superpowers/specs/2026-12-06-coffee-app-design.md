@@ -70,5 +70,5 @@ Calls ISAC made, open to change:
 TestFlight internal testing only, never the App Store: "the goal is never to submit this just to
 have this run on my phone and julie's phone". Internal builds need no Apple review. Tom and Julie
 are members of the App Store Connect team (Julie with the lowest role), and the app's record there
-is "Irish Coffee Keeper". `scripts/testflight.sh` builds and uploads from the Mac. A build runs
+is "Coffee Scheduler" (renamed 2026-12-09; the home screen shows "Coffee"). `scripts/testflight.sh` builds and uploads from the Mac. A build runs
 90 days, so a new one goes up before that.

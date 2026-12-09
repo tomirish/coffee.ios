@@ -39,15 +39,6 @@ check the warning is gone and the tests pass.
 **Blocker:** the list is only shown in Xcode's UI. Needs Xcode on screen (computer use, with Tom's
 OK for the app) or Tom reading out the list.
 
-## 4. Rename the app
-
-Change `CFBundleDisplayName` (and the product name, if wanted) in `project.yml`. Candidates from
-Tom: "Coffee Scheduler", "Coffee Scheduler for Moccamaster". The display name is all a phone
-shows; the bundle id stays, so TestFlight sees the same app.
-
-**Blocker:** Tom picks the name. "Moccamaster" is a trademark: fine for a private TestFlight app,
-worth avoiding if the app is ever public.
-
 ## 5. App extras: "Coffee's ready", Live Activity, Tomorrow widget, Control Center
 
 Tom wants push notifications and Live Activities next, designed with him first (2026-12-06). What
