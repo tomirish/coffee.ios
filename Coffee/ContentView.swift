@@ -8,9 +8,11 @@ struct ContentView: View {
         // The account button lives in the toolbar, where iOS places and sizes it on every phone.
         NavigationStack {
         GeometryReader { geometry in
-            if geometry.size.width >= 640 {
+            if geometry.size.width >= 640 && geometry.size.width > geometry.size.height {
                 // The Duo opened wide: Apple's split puts the ring on one side of the fold and
-                // the day on the other, and owns the fold, the insets and the resizing.
+                // the day on the other, and owns the fold, the insets and the resizing. Held
+                // upright the open Duo is still 640+ wide, but the split then showed only the
+                // ring, so a portrait window keeps the one scrolling column.
                 DuoSplit(
                     primary: Pane(store: store) { NowColumn(store: store, account: account) },
                     secondary: Pane(store: store) { DayColumn(store: store) }

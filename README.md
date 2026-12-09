@@ -12,7 +12,7 @@ it warm. The app talks to the keeper's `/api/v1`, the same API the coffee websit
 - **Today**: when it went on and off. **Tomorrow**: on or off, start time and how long it
   stays warm. **Usual**: the weekday times.
 
-Light and dark, one orange accent. On the iPhone Duo opened wide, the ring and the day sit side
+Light and dark, one orange accent. On the iPhone Duo opened wide and held sideways, the ring and the day sit side
 by side, through Apple's split (`UIArrangementViewController`). Needs iOS 27.1 or later.
 
 ## Signing in
