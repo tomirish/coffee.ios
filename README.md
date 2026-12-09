@@ -55,7 +55,9 @@ is needed: it uploads with the App Store Connect API key in 1Password (`App Stor
 TestFlight upload key`) and signs with the Apple Distribution certificate in the Mac's keychain
 and the `Coffee App Store` profile, both expiring 2027-12-09. Each successful upload writes
 `~/.local/share/coffee/testflight-last-upload`, which the network's monitoring reads to warn at
-75 days, before the build stops opening at 90, and 30 days before the signing expires.
+75 days, before the build stops opening at 90, and 30 days before the signing expires. When that
+alert fires, ask ISAC for a new upload: the build number is the upload time, so the same commit
+can go up again.
 
 ## Layout
 

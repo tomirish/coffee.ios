@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the app and uploads it to TestFlight with the App Store Connect API key in 1Password
-# (ISAC vault), so no Xcode sign-in is needed. The build number is the commit count on main, so
-# every upload is higher than the last.
+# (ISAC vault), so no Xcode sign-in is needed. The build number is the upload time (UTC,
+# yyyymmddHHMM), so every upload is higher than the last, a re-upload of the same commit included.
 # Run from a clean checkout of main on the Mac: scripts/testflight.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,7 +13,7 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "testflight: commit first, so the build matches a commit" >&2
   exit 1
 fi
-build=$(git rev-list --count HEAD)
+build=$(date -u +%Y%m%d%H%M)
 
 keydir=$(mktemp -d)
 trap 'rm -rf "$keydir"' EXIT
