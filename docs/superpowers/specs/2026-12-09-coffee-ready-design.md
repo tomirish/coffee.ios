@@ -10,8 +10,10 @@ quick "more time" buttons come along because they are the same card.
 
 ## What it does
 
-**Per person, a choice in the app (Account screen):** Live Activity, Notification, or Off. Each
-phone keeps its own; both phones get it by default (Live Activity).
+**Per person, a choice in the app (Account screen):** Live Activity, Notification, or Off, and an
+"Only when I'm home" switch, on by default. Each phone keeps its own; both phones get it by
+default (Live Activity), but a phone away from the house gets nothing, so a 9 am pot does not
+light up a phone at work (Tom, 2026-12-09).
 
 - **Live Activity.** Starts on its own when the pot turns on, for every pot: the scheduled
   morning one and one started by hand at 9 am. It shows:
@@ -85,7 +87,13 @@ New pieces:
    the same HMAC scheme in the other direction (its own label, so a keeper signature can never pass
    as a person's). Fire and forget with a short timeout; a failed send is a metric, never a
    stalled tick.
-4. **App: two extensions.** A widget extension holding the Live Activity and the home screen
+4. **App: home or away.** With "Only when I'm home" on, the app monitors one circle around the
+   house with iOS region monitoring (`CLMonitor`). Crossing it wakes the app briefly; the app
+   tells the Worker "home" or "away" on the same registration route. The circle stays on the
+   phone; the Worker stores only home/away and when it changed, never a location. Needs location
+   "Always" (one prompt). A phone never heard from, or with the permission off, counts as home:
+   a missed greeting is worse than an extra one (my call).
+5. **App: two extensions.** A widget extension holding the Live Activity and the home screen
    widget. Its −10 / +10 buttons are App Intents that call the existing API, which needs the
    sign-in shared with the extension through an App Group keychain.
 
@@ -95,6 +103,7 @@ New pieces:
 - The Apple push key is created by Tom in the Apple Developer account (admin), kept in 1Password,
   and set as a Worker secret by the deploy. A sandbox and a production environment: TestFlight
   builds use production.
+- Privacy: the only location fact that leaves a phone is home or away.
 - Security: no new way in. The keeper's new outbound call carries no command; the Worker's event
   route accepts only keeper-signed events and can only send pushes. Push tokens are not secrets
   but are kept per person and deleted on sign-out. The greeting carries a first name only.
@@ -106,5 +115,7 @@ New pieces:
 - Ready = the first brewing → warming move held for a minute (a debounce, my call), once per pot.
 - KV over a Supabase table for tokens (my call: the Worker owns it, nothing else reads it).
 - Exact wording beyond the greeting; widget sizes (small and medium, my call).
+- The circle's centre and radius: set from the phone at home in the app, radius about 150 m
+  (my call; iOS needs at least ~100 m to be reliable).
 - Order of work: widget first (no push, no key), then the sender and Live Activity, then the
-  notification choice.
+  notification choice and home/away.
