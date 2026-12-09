@@ -11,7 +11,9 @@ permissions: {}
 
 jobs:
   test:
-    runs-on: macos-latest
+    # The app needs the iOS 27.1 SDK (Apple's Duo split); macos-latest has only Xcode 26.
+    # xcode-27 is GitHub's Xcode 27 image (actions/runner-images #15397).
+    runs-on: xcode-27
     permissions:
       contents: read
     steps:
@@ -22,7 +24,9 @@ jobs:
         run: brew install xcodegen && xcodegen
       - name: Test
         run: |
+          # An iPhone on an iOS 27.1 or later runtime: the minimum in project.yml.
           sim=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+            | jq -r '[.devices | to_entries[] | select(.key | test("iOS-27-[1-9]"))
+                      | .value[] | select(.name | startswith("iPhone"))][0].udid')
           xcodebuild test -project Coffee.xcodeproj -scheme Coffee \
             -destination "id=$sim" -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO
