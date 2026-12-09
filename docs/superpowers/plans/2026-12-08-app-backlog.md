@@ -10,7 +10,9 @@ same day, so not here: "say why when the Worker refuses" (d8db5c8) and the revie
 
 A TestFlight build stops opening 90 days after upload. Two halves:
 
-- **Record each upload, alert on age (no credential needed).** `scripts/testflight.sh` writes
+- **Record each upload, alert on age (no credential needed). Built 2026-12-09:** dev.tools
+  `coffee-testflight-stale` and `coffee-signing-expiring`, from `coffee_testflight_facts.py`.
+  The original note: `scripts/testflight.sh` writes
   the upload time to `~/.local/share/coffee/testflight-last-upload` after a successful export. The
   Mac's textfile job (dev.tools `mac_disk_capacity.sh`) publishes it as
   `coffee_testflight_last_upload_timestamp_seconds`; a dev.tools rule fires when it is over 75 days

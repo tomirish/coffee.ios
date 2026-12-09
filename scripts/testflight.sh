@@ -33,4 +33,7 @@ xcodebuild archive -project Coffee.xcodeproj -scheme Coffee -destination generic
   CURRENT_PROJECT_VERSION="$build"
 xcodebuild -exportArchive -archivePath "$out/Coffee.xcarchive" -exportPath "$out" \
   -exportOptionsPlist scripts/export-options.plist -allowProvisioningUpdates "${auth[@]}"
+# The Mac's metrics job reads this: an alert fires 75 days on, before the build stops opening at 90.
+mkdir -p "$HOME/.local/share/coffee"
+date +%s > "$HOME/.local/share/coffee/testflight-last-upload"
 echo "testflight: build $build uploaded; it reaches the TestFlight app once Apple has processed it"
