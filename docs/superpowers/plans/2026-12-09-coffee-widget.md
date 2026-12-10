@@ -63,7 +63,7 @@ Tom's change of 2026-12-09: the widget works from the app's snapshot, not its ow
   until 1000, at 250 → 0.75), `offIsEmpty` ("off" → 0), `waitingIsFull` → 1.
 - [ ] **Step 2: Run the tests:** FAIL, `Dial` not defined.
 - [ ] **Step 3: Move the files, add `Dial`, point `Ring` at it, update `project.yml`, `xcodegen`.**
-- [ ] **Step 4: Run all tests:** PASS (the existing 26 and the 4 new).
+- [ ] **Step 4: Run all tests:** PASS (the existing tests and the 4 new).
 - [ ] **Step 5: Commit** `-- Shared Coffee CoffeeTests/DialTests.swift project.yml`.
 
 ### Task 2: The snapshot and the timeline plan
