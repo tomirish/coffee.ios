@@ -28,7 +28,7 @@ targets:
   Coffee:
     type: application
     platform: iOS
-    sources: [Coffee]
+    sources: [Coffee, Shared]
     dependencies:
       - package: Supabase
         product: Auth
@@ -36,6 +36,8 @@ targets:
       path: Coffee/Coffee.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        # Shared with the widget: the snapshot it plans from (never the sign-in).
+        com.apple.security.application-groups: [group.net.tomirish.coffee]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee
