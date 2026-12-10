@@ -16,6 +16,8 @@
 	<dict>
 		<key>net.tomirish.coffee</key>
 		<string>Coffee App Store</string>
+		<key>net.tomirish.coffee.widgets</key>
+		<string>Coffee Widgets App Store</string>
 	</dict>
 	<key>manageAppVersionAndBuildNumber</key>
 	<false/>
