@@ -49,8 +49,10 @@ Tests (Swift Testing), on a simulator:
 xcodebuild test -project Coffee.xcodeproj -scheme Coffee -destination 'platform=iOS Simulator,name=iPhone Duo'
 ```
 
-To put a new build on our phones: `scripts/testflight.sh` from a clean `main`. It goes to
-TestFlight internal testing only; the app is never submitted to the App Store. No Xcode sign-in
+To put a new build on our phones: `scripts/testflight.sh` from a clean checkout. It goes to
+TestFlight internal testing only; the app is never submitted to the App Store. Two tester groups
+(2026-12-09): `beta` (Tom) gets every build at once; `julie` gets only a build added to it by hand,
+once Tom has tried it, so a branch build can go to Tom's phone alone. No Xcode sign-in
 is needed: it uploads with the App Store Connect API key in 1Password (`App Store Connect Write -
 TestFlight upload key`) and signs with the Apple Distribution certificate in the Mac's keychain
 and the `Coffee App Store` profile, both expiring 2027-12-09. Each successful upload writes
