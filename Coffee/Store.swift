@@ -21,7 +21,6 @@ final class Store {
     private let reload: @Sendable () -> Void
     /// The days have been read at least once (an empty list is also an answer).
     private var daysKnown = false
-    private var saved: Snapshot?
     private var streamTask: Task<Void, Never>?
     private var messageTask: Task<Void, Never>?
 
@@ -76,13 +75,13 @@ final class Store {
         leaveSnapshot()
     }
 
-    /// What the widget plans from, saved when it changed; the widget re-plans only then.
+    /// What the widget plans from, saved when it differs from what is stored (a sign-out clears
+    /// it underneath this store); the widget re-plans only then.
     private func leaveSnapshot() {
         guard let session, daysKnown else { return }
         let snapshot = Snapshot(session: session, days: days)
-        guard snapshot != saved else { return }
+        guard snapshot != snapshots.load() else { return }
         snapshots.save(snapshot)
-        saved = snapshot
         reload()
     }
 

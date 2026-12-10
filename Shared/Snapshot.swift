@@ -60,8 +60,10 @@ enum WidgetPlan {
             entries += pot(from: t, start: session.start ?? t, until: until, brewing: session.state == "brewing", step: step)
             quietAt = until
         }
-        entries.append(PotEntry(date: Date(timeIntervalSince1970: quietAt), kind: .quiet, next: session.next))
-        if let next = session.next, next > quietAt {
+        // A next start already past (the snapshot is older than it) is not shown or planned.
+        let next = session.next.flatMap { $0 > quietAt ? $0 : nil }
+        entries.append(PotEntry(date: Date(timeIntervalSince1970: quietAt), kind: .quiet, next: next))
+        if let next {
             let end = snapshot.days.first { $0.start == next }?.end ?? next + defaultSeconds
             entries += pot(from: next, start: next, until: end, brewing: true, step: step)
             entries.append(PotEntry(date: Date(timeIntervalSince1970: end), kind: .quiet))

@@ -44,6 +44,8 @@ final class Account: TokenSource {
             for await (_, session) in events {
                 self?.signedIn = session != nil
                 self?.name = Self.name(of: session)
+                // Signed out here or anywhere else (another phone's "sign out everywhere").
+                if session == nil { self?.forgetWidget() }
             }
         }
     }
@@ -90,7 +92,11 @@ final class Account: TokenSource {
         try? await client.signOut(scope: everywhere ? .global : .local)
         signedIn = false
         name = nil
-        // The widget shows nothing of a signed-out phone.
+        forgetWidget()
+    }
+
+    /// The widget shows nothing of a signed-out phone.
+    private func forgetWidget() {
         snapshots.clear()
         WidgetCenter.shared.reloadAllTimelines()
     }

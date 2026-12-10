@@ -65,6 +65,12 @@ private func times(_ entries: [PotEntry]) -> [Double] { entries.map(\.date.timeI
         #expect(entries.last?.date.timeIntervalSince1970 == 9600)  // 3600 + 6000
     }
 
+    @Test func aNextThatHasPassedIsNotShown() {
+        let entries = plan(Snapshot(session: pot("off", next: 3600), days: []), now: 5000)
+        #expect(entries.map(\.kind) == [.quiet])
+        #expect(entries.first?.next == nil)
+    }
+
     @Test func entriesAreCapped() {
         let entries = plan(Snapshot(session: pot("warming", start: 0, until: 86_400), days: []), step: 60)
         #expect(entries.count == 200)
@@ -114,6 +120,26 @@ final class Reloads: @unchecked Sendable {
         store.apply("days", Data(days.utf8))
         #expect(snapshots.load() == nil)
         #expect(reloads.count == 0)
+    }
+
+    @Test func signingBackInWritesTheSnapshotAgain() {
+        let store = store()
+        store.apply("session", Data(warming.utf8))
+        store.apply("days", Data(days.utf8))
+        snapshots.clear()  // what signing out does underneath the long-lived store
+        store.apply("session", Data(warming.utf8))
+        #expect(snapshots.load() != nil)
+        #expect(reloads.count == 2)
+    }
+
+    @Test func aSessionEndedElsewhereClearsTheSnapshot() async throws {
+        // No session on this test phone: the accounts' first event is a missing session, as after
+        // "sign out everywhere" from the other phone.
+        snapshots.save(try CoffeeAPI.decoder.decode(Snapshot.self, from: Data(#"{"session": \#(warming), "days": []}"#.utf8)))
+        let account = Account(snapshots: snapshots)
+        for _ in 0..<40 where snapshots.load() != nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(snapshots.load() == nil)
+        _ = account
     }
 
     @Test func signOutClearsTheSnapshot() async throws {

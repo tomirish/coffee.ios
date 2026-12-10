@@ -64,6 +64,9 @@ targets:
       path: CoffeeWidgets/Info.plist
       properties:
         CFBundleDisplayName: Coffee
+        # The app's numbers: App Store Connect expects an extension to match its app.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
