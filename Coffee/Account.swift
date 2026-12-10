@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import Observation
 import Security
+import WidgetKit
 
 /// The family's accounts: Supabase project tomirish-net, Sign in with Apple only. Which apps a
 /// person may use is in their account (app_metadata.apps), set by ISAC, checked by the coffee Worker.
@@ -30,8 +31,10 @@ final class Account: TokenSource {
     private(set) var signedIn: Bool
     private(set) var name: String?
     private let client: AuthClient
+    private let snapshots: SnapshotStore
 
-    init() {
+    init(snapshots: SnapshotStore = .shared) {
+        self.snapshots = snapshots
         client = AuthClient(url: Accounts.url, headers: ["apikey": Accounts.key], localStorage: DeviceKeychain(), logger: nil)
         let session = client.currentSession
         signedIn = session != nil
@@ -87,6 +90,9 @@ final class Account: TokenSource {
         try? await client.signOut(scope: everywhere ? .global : .local)
         signedIn = false
         name = nil
+        // The widget shows nothing of a signed-out phone.
+        snapshots.clear()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

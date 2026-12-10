@@ -70,3 +70,55 @@ private func times(_ entries: [PotEntry]) -> [Double] { entries.map(\.date.timeI
         #expect(entries.count == 200)
     }
 }
+
+private let warming = #"{"state": "warming", "start": 1796581664, "until": 1796587664, "earliest": 1796587064, "next": 1796647500.0}"#
+private let days = #"[{"date": "2026-12-07", "label": "Monday", "weekday": true, "start": 1796647500.0, "end": 1796661000.0, "changed": false, "next_morning": true}]"#
+
+final class Reloads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    var count: Int { lock.withLock { value } }
+    func add() { lock.withLock { value += 1 } }
+}
+
+/// The app leaves the widget what it saw, and only asks WidgetKit to re-plan when that changed.
+@MainActor @Suite struct AppLeavesASnapshot {
+    let snapshots = SnapshotStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+    let reloads = Reloads()
+
+    private func store() -> Store {
+        let reloads = reloads
+        return Store(api: CoffeeAPI(base: URL(string: "https://example.invalid/")!), snapshots: snapshots, reload: { reloads.add() })
+    }
+
+    @Test func streamWritesTheSnapshot() throws {
+        let store = store()
+        store.apply("session", Data(warming.utf8))
+        store.apply("days", Data(days.utf8))
+        let saved = try #require(snapshots.load())
+        #expect(saved.session == store.session)
+        #expect(saved.days == store.days)
+        #expect(reloads.count == 1)
+    }
+
+    @Test func unchangedSnapshotDoesNotReload() {
+        let store = store()
+        store.apply("session", Data(warming.utf8))
+        store.apply("days", Data(days.utf8))
+        store.apply("session", Data(warming.utf8))
+        #expect(reloads.count == 1)
+    }
+
+    @Test func noSessionNoSnapshot() {
+        let store = store()
+        store.apply("days", Data(days.utf8))
+        #expect(snapshots.load() == nil)
+        #expect(reloads.count == 0)
+    }
+
+    @Test func signOutClearsTheSnapshot() async throws {
+        snapshots.save(try CoffeeAPI.decoder.decode(Snapshot.self, from: Data(#"{"session": \#(warming), "days": []}"#.utf8)))
+        await Account(snapshots: snapshots).signOut(everywhere: false)
+        #expect(snapshots.load() == nil)
+    }
+}
