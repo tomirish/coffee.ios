@@ -1,49 +1,6 @@
 import Foundation
 import Observation
-
-/// Formatting shared by the screens, kept here so the tests can pin it.
-enum Clock {
-    /// "Good morning, Julie", or the plain greeting before the account has a name.
-    static func greeting(hour: Int, name: String?) -> String {
-        name.map { "\(greeting(hour: hour)), \($0)" } ?? greeting(hour: hour)
-    }
-
-    static func greeting(hour: Int) -> String {
-        switch hour {
-        case 4..<12: "Good morning"
-        case 12..<17: "Good afternoon"
-        default: "Good evening"
-        }
-    }
-
-    /// "HH:MM" in the phone's time zone, the shape the keeper takes.
-    static func hhmm(_ date: Date, calendar: Calendar = .current) -> String {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-    }
-
-    /// The date today at "HH:MM", for the time pickers.
-    static func date(hhmm: String, calendar: Calendar = .current, now: Date = .now) -> Date {
-        let parts = hhmm.split(separator: ":").compactMap { Int($0) }
-        guard parts.count == 2 else { return now }
-        return calendar.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: now) ?? now
-    }
-
-    /// Noon on a keeper date ("2026-12-07").
-    static func noon(of date: String, calendar: Calendar = .current) -> Date? {
-        let parts = date.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
-    }
-
-    static func time(_ seconds: Double) -> String {
-        Date(timeIntervalSince1970: seconds).formatted(date: .omitted, time: .shortened)
-    }
-
-    static func time(hhmm: String) -> String {
-        date(hhmm: hhmm).formatted(date: .omitted, time: .shortened)
-    }
-}
+import WidgetKit
 
 @MainActor @Observable
 final class Store {
@@ -60,11 +17,18 @@ final class Store {
     private(set) var busy = false
 
     private let api: CoffeeAPI
+    private let snapshots: SnapshotStore
+    private let reload: @Sendable () -> Void
+    /// The days have been read at least once (an empty list is also an answer).
+    private var daysKnown = false
     private var streamTask: Task<Void, Never>?
     private var messageTask: Task<Void, Never>?
 
-    init(api: CoffeeAPI) {
+    init(api: CoffeeAPI, snapshots: SnapshotStore = .shared,
+         reload: @escaping @Sendable () -> Void = { WidgetCenter.shared.reloadAllTimelines() }) {
         self.api = api
+        self.snapshots = snapshots
+        self.reload = reload
     }
 
     var tomorrow: Day? { days.first(where: \.nextMorning) }
@@ -99,11 +63,26 @@ final class Store {
         switch name {
         case "session": session = try? decoder.decode(Session.self, from: data)
         case "today": today = (try? decoder.decode([TodayItem].self, from: data)) ?? today
-        case "days": days = (try? decoder.decode([Day].self, from: data)) ?? days
+        case "days":
+            if let value = try? decoder.decode([Day].self, from: data) {
+                days = value
+                daysKnown = true
+            }
         case "routine": routine = try? decoder.decode(Routine.self, from: data)
         default: return
         }
         live = true
+        leaveSnapshot()
+    }
+
+    /// What the widget plans from, saved when it differs from what is stored (a sign-out clears
+    /// it underneath this store); the widget re-plans only then.
+    private func leaveSnapshot() {
+        guard let session, daysKnown else { return }
+        let snapshot = Snapshot(session: session, days: days)
+        guard snapshot != snapshots.load() else { return }
+        snapshots.save(snapshot)
+        reload()
     }
 
     /// Reads everything once: after a write, and while the stream is down.
@@ -115,8 +94,12 @@ final class Store {
         let results = await (session, today, days, routine)
         if let value = results.0 { self.session = value }
         if let value = results.1 { self.today = value }
-        if let value = results.2 { self.days = value }
+        if let value = results.2 {
+            self.days = value
+            daysKnown = true
+        }
         if let value = results.3 { self.routine = value }
+        leaveSnapshot()
     }
 
     /// The session, noting a refusal of the account itself; any other failure is only a miss.

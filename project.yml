@@ -28,14 +28,17 @@ targets:
   Coffee:
     type: application
     platform: iOS
-    sources: [Coffee]
+    sources: [Coffee, Shared]
     dependencies:
       - package: Supabase
         product: Auth
+      - target: CoffeeWidgets
     entitlements:
       path: Coffee/Coffee.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        # Shared with the widget: the snapshot it plans from (never the sign-in).
+        com.apple.security.application-groups: [group.net.tomirish.coffee]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee
@@ -48,6 +51,30 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
+  # The home screen widget: plans from the snapshot the app leaves in the App Group, never signs in.
+  CoffeeWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [CoffeeWidgets, Shared]
+    entitlements:
+      path: CoffeeWidgets/CoffeeWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.net.tomirish.coffee]
+    info:
+      path: CoffeeWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Coffee
+        # The app's numbers: App Store Connect expects an extension to match its app.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee.widgets
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   CoffeeTests:
     type: bundle.unit-test
     platform: iOS

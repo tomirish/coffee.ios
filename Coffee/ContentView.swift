@@ -231,19 +231,8 @@ struct Ring: View {
         return day + Clock.time(seconds)
     }
 
-    /// Brewing fills over the first 6 minutes; Warming empties toward Turns off at.
     private func progress(at now: Date) -> Double {
-        let t = now.timeIntervalSince1970
-        switch state {
-        case "brewing":
-            guard let start = session?.start else { return 1 }
-            return min(1, max(0.05, (t - start) / 360))
-        case "warming":
-            guard let start = session?.start, let until = session?.until, until > start else { return 1 }
-            return min(1, max(0, (until - t) / (until - start)))
-        case "waiting": return 1
-        default: return 0
-        }
+        Dial.progress(state: state, start: session?.start, until: session?.until, at: now.timeIntervalSince1970)
     }
 }
 

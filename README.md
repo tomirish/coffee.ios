@@ -33,6 +33,14 @@ Three actions, ready with no setup, that do what the screen does:
 Siri answers with what happened, or the keeper's own words when it couldn't (for example
 "Coffee is already on"). They use the app's sign-in, and work with the phone locked.
 
+## Widget
+
+A home screen widget, small or medium, shows the pot while it's on: Brewing or Warming, the
+app's dial and Turns off at. When the pot is off it shows the next scheduled coffee. It never signs
+in or fetches: it plans from a snapshot of the pot and the schedule that the app leaves in the
+App Group `group.net.tomirish.coffee`. So the morning pot shows on time, and a pot started from
+the other phone shows the next time Coffee runs on this one. Signing out clears it.
+
 ## Build and run
 
 Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
@@ -65,8 +73,10 @@ can go up again.
 
 | Path | What |
 |---|---|
-| `Coffee/API.swift` | The keeper's API: models, requests, the live event stream |
-| `Coffee/Store.swift` | The app's state and actions; time formatting |
+| `Coffee/API.swift` | The keeper's API: requests, the live event stream |
+| `Coffee/Store.swift` | The app's state and actions; leaves the widget its snapshot |
+| `Shared/` | Built into the app and the widget: the models, time formatting, the dial's fill, the snapshot and the widget's timeline |
+| `CoffeeWidgets/` | The home screen widget |
 | `Coffee/ContentView.swift` | The screen |
 | `Coffee/Account.swift` | Who is signed in: the session, its renewal, the Keychain |
 | `Coffee/SignInView.swift`, `Coffee/AccountView.swift` | Sign in with Apple; signing out |
