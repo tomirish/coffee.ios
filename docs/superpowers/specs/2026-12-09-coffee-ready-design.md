@@ -38,8 +38,10 @@ light up a phone at work (Tom, 2026-12-09).
 ```
 
 **Home screen widget.** Only while the pot is on: Brewing or Warming, and the dial with time left
-(the app's dial). Quiet when off. No push: it plans its timeline from the schedule, so the
-morning pot shows on time; a hand-started pot shows at the next widget refresh (minutes).
+(the app's dial). Quiet when off. No push and no sign-in: it plans its timeline from a snapshot
+the app leaves it (the pot and the days), so the morning pot shows on time; a pot started
+elsewhere shows when Coffee next runs on that phone (Tom, 2026-12-09: "Ok"; a widget refreshing
+the sign-in could race the app and sign the phone out).
 
 The greeting is the app's existing one (`Store.swift`: "Good morning, Julie", "Good evening, Tom"
 by time of day), from the name the sign-in already carries (`app_metadata` person). Custom words can come later (Tom: "we can always tweak it later").
