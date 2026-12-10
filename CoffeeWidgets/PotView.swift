@@ -51,10 +51,10 @@ struct PotView: View {
             Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 9)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                .stroke(Color("AccentColor"), style: StrokeStyle(lineWidth: 9, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 2) {
-                Image(systemName: "cup.and.heat.waves.fill").font(.title3).foregroundStyle(Color.accentColor)
+                Image(systemName: "cup.and.heat.waves.fill").font(.title3).foregroundStyle(Color("AccentColor"))
                 Text(title).font(.caption.bold())
             }
         }
