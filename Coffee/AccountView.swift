@@ -5,8 +5,19 @@ struct AccountView: View {
     let account: Account
     @Environment(\.dismiss) private var dismiss
     @State private var offices = PlaceStore.shared.offices
-    @State private var hasHome = PlaceStore.shared.home != nil
-    @State private var finding = false
+    @State private var home = PlaceStore.shared.home
+    @State private var editing: Editing?
+
+    /// Which place the Location screen is setting.
+    private enum Editing: Identifiable {
+        case office(Int?), home
+        var id: String {
+            switch self {
+            case .office(let n): "office-\(n.map(String.init) ?? "new")"
+            case .home: "home"
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -15,17 +26,18 @@ struct AccountView: View {
                     Text(account.name.map { "Signed in as \($0)" } ?? "Signed in")
                 }
                 Section {
-                    Button("This is an office") { mark { PlaceStore.shared.offices.append($0) } }
-                    if !offices.isEmpty {
-                        ForEach(offices.indices, id: \.self) { n in Text("Office \(n + 1)") }
-                            .onDelete { rows in
-                                PlaceStore.shared.offices.remove(atOffsets: rows)
-                                offices = PlaceStore.shared.offices
-                                LeaveWatcher.shared.sync()
-                            }
+                    ForEach(offices.indices, id: \.self) { n in
+                        Button { editing = .office(n) } label: {
+                            Label(label(offices[n], or: "Office \(n + 1)"), systemImage: "briefcase.fill")
+                        }
                     }
-                    Button(hasHome ? "Home is set: move it here" : "This is home") {
-                        mark { PlaceStore.shared.home = $0 }
+                    .onDelete { rows in
+                        PlaceStore.shared.offices.remove(atOffsets: rows)
+                        changed()
+                    }
+                    Button("Add an office", systemImage: "plus") { editing = .office(nil) }
+                    Button { editing = .home } label: {
+                        Label(home.map { label($0, or: "Home") } ?? "Set home", systemImage: "house.fill")
                     }
                 } header: {
                     Text("Leaving the office")
@@ -33,7 +45,6 @@ struct AccountView: View {
                     Text("Leaving an office starts a 2-minute countdown, then tells Julie when you'll be home. "
                          + "Your offices and home stay on this phone.")
                 }
-                .disabled(finding)
                 Section {
                     Button("Sign out of this iPhone", role: .destructive) {
                         Task { await account.signOut(everywhere: false) }
@@ -48,18 +59,31 @@ struct AccountView: View {
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
+            .sheet(item: $editing) { editing in
+                switch editing {
+                case .office(let n):
+                    PlacePicker(title: "Office", place: n.map { offices[$0] }) { place in
+                        if let n { PlaceStore.shared.offices[n] = place } else { PlaceStore.shared.offices.append(place) }
+                        changed()
+                    }
+                case .home:
+                    PlacePicker(title: "Home", place: home) { place in
+                        PlaceStore.shared.home = place
+                        changed()
+                    }
+                }
+            }
         }
     }
 
-    /// Saves where the phone is now, then watches the offices again.
-    private func mark(_ save: @escaping (Place) -> Void) {
-        finding = true
-        Task {
-            if let here = await LeaveWatcher.here() { save(here) }
-            offices = PlaceStore.shared.offices
-            hasHome = PlaceStore.shared.home != nil
-            finding = false
-            LeaveWatcher.shared.sync()
-        }
+    private func label(_ place: Place, or fallback: String) -> String {
+        place.name.isEmpty ? fallback : place.name
+    }
+
+    /// Shows the saved places, then watches the offices again.
+    private func changed() {
+        offices = PlaceStore.shared.offices
+        home = PlaceStore.shared.home
+        LeaveWatcher.shared.sync()
     }
 }

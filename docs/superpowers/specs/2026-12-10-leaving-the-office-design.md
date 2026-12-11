@@ -70,9 +70,11 @@ Phone lock screen                      CarPlay (stage 1)
 
 New pieces:
 
-1. **App: places and leaving.** In settings, "This is an office" and "This is home" mark the
-   phone's current location (my call: marked while there, any number of offices; iOS monitors up
-   to 20 circles, about 150 m each, never under 100 m). Coffee watches them with `CLMonitor`, which
+1. **App: places and leaving.** Offices and home are set the way iOS sets a Focus location
+   (Tom, 2026-12-11, replacing "mark where you stand"): search an address or place, or pick
+   Current Location, then a map shows the pin and its circle; drag the map to move the centre and
+   a slider sizes the circle, 100 m to 1 km, starting at 150 m (iOS is unreliable under 100 m and
+   monitors up to 20 circles). Tapping a saved place opens the same screen to adjust it. Coffee watches them with `CLMonitor`, which
    wakes it in the background on an exit, even after it was quit. On leaving an office it gets
    the drive time home from Apple Maps (`MKDirections`) and calls
    `POST /api/v1/leaving {"home_at": …}`. The places stay on the phone. Needs location "Always"

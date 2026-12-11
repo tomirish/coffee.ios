@@ -42,15 +42,16 @@ import UserNotifications
             for id in change.remove { await monitor.remove(id) }
             for office in change.add {
                 let center = CLLocationCoordinate2D(latitude: office.latitude, longitude: office.longitude)
-                let circle = CLMonitor.CircularGeographicCondition(center: center, radius: 150)
+                let circle = CLMonitor.CircularGeographicCondition(center: center, radius: office.radius)
                 await monitor.add(circle, identifier: Self.identifier(office), assuming: .unsatisfied)
             }
         }
     }
 
-    /// A circle's name, from the office itself, so the same office keeps the same circle.
+    /// A circle's name, from its centre and size, so the same circle keeps the same name and a
+    /// moved or resized one is replaced. Renaming a place leaves its circle alone.
     nonisolated static func identifier(_ office: Place) -> String {
-        String(format: "office-%.5f,%.5f", office.latitude, office.longitude)
+        String(format: "office-%.5f,%.5f,%.0f", office.latitude, office.longitude, office.radius)
     }
 
     /// Which circles to drop and which offices to add, given what is watched now.

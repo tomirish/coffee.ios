@@ -73,6 +73,28 @@ import Testing
         #expect(PlaceStore(defaults: defaults).offices == [Place(latitude: 47.2, longitude: -122.2)])
     }
 
+    @Test func placeKeepsItsNameAndSize() {
+        let defaults = UserDefaults(suiteName: "places-\(UUID())")!
+        PlaceStore(defaults: defaults).offices = [Place(name: "Office", latitude: 47.1, longitude: -122.1, radius: 400)]
+        #expect(PlaceStore(defaults: defaults).offices == [Place(name: "Office", latitude: 47.1, longitude: -122.1, radius: 400)])
+    }
+
+    @Test func placeSavedBeforeSizesIs150Metres() {
+        let defaults = UserDefaults(suiteName: "places-\(UUID())")!
+        defaults.set(Data(#"{"offices": [{"latitude": 47.1, "longitude": -122.1}], "home": {"latitude": 47, "longitude": -122}}"#.utf8),
+                     forKey: "places")
+        let store = PlaceStore(defaults: defaults)
+        #expect(store.offices.first?.radius == 150)
+        #expect(store.offices.first?.name == "")
+        #expect(store.home?.radius == 150)
+    }
+
+    @Test func circleStaysBetween100MetresAnd1Kilometre() {
+        #expect(Place(latitude: 47.1, longitude: -122.1, radius: 40).radius == 100)
+        #expect(Place(latitude: 47.1, longitude: -122.1, radius: 5000).radius == 1000)
+        #expect(Place(latitude: 47.1, longitude: -122.1).radius == 150)
+    }
+
     @Test func leaveFlowSendsArrival() async throws {
         let (api, base) = api([(200, #"{"send_at": 1796238120, "to": "Tom"}"#)])
         let told = await LeaveFlow.run(home: home, travel: { _ in 1680 }, api: api,
@@ -106,7 +128,7 @@ import Testing
     @Test func watchedCirclesChangeOnlyWhenOfficesDo() {
         let a = Place(latitude: 47.1, longitude: -122.1), b = Place(latitude: 47.2, longitude: -122.2)
         let ids = [a, b].map(LeaveWatcher.identifier)
-        #expect(ids == ["office-47.10000,-122.10000", "office-47.20000,-122.20000"])
+        #expect(ids == ["office-47.10000,-122.10000,150", "office-47.20000,-122.20000,150"])
         // The same offices on a relaunch: nothing removed, so the exit that woke Coffee is kept.
         #expect(LeaveWatcher.changes(watched: ids, offices: [a, b]).remove.isEmpty)
         #expect(LeaveWatcher.changes(watched: ids, offices: [a, b]).add.isEmpty)
@@ -114,5 +136,10 @@ import Testing
         #expect(moved.remove == [ids[0]] && moved.add.isEmpty)
         let added = LeaveWatcher.changes(watched: [ids[1]], offices: [a, b])
         #expect(added.remove.isEmpty && added.add == [a])
+        // A resized circle is replaced; a renamed one is left alone.
+        let bigger = Place(latitude: 47.1, longitude: -122.1, radius: 300)
+        #expect(LeaveWatcher.changes(watched: ids, offices: [bigger, b]) == ([ids[0]], [bigger]))
+        let renamed = Place(name: "HQ", latitude: 47.1, longitude: -122.1)
+        #expect(LeaveWatcher.changes(watched: ids, offices: [renamed, b]).add.isEmpty)
     }
 }
