@@ -81,6 +81,13 @@ struct CoffeeAPI: Sendable {
         try Self.check(data, response)
     }
 
+    /// A write whose answer the app reads.
+    func send<T: Decodable>(_ method: String, _ path: String, body: (any Encodable & Sendable)? = nil, as type: T.Type) async throws -> T {
+        let (data, response) = try await signed(request(method, path, body: body))
+        try Self.check(data, response)
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
     /// Sends with the sign-in. Refused (401, or 403 before ISAC has added Coffee to a new
     /// account): one refresh and one retry. Still 401, or the account itself refused: signed
     /// out. No connection is only an error: being offline never signs anyone out.

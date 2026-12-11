@@ -47,5 +47,6 @@ struct CoffeeWidgets: WidgetBundle {
     var body: some Widget {
         PotWidget()
         PotActivity()
+        LeavingActivity()
     }
 }
