@@ -6,9 +6,9 @@ import Foundation
 enum LeaveFlow {
     static let failed = "Couldn't send your leaving message"
 
-    static func run(store: PlaceStore, travel: (Place) async throws -> TimeInterval, api: CoffeeAPI,
+    static func run(home: Place?, travel: (Place) async throws -> TimeInterval, api: CoffeeAPI,
                     now: Date) async -> Bool {
-        guard let home = store.home else { return false }
+        guard let home else { return false }
         do {
             let drive = try await travel(home)
             _ = try await Leaving.leave(homeAt: now.addingTimeInterval(drive), api)

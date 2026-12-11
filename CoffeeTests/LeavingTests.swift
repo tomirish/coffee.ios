@@ -59,11 +59,7 @@ import Testing
         return (CoffeeAPI(base: base, urlSession: session, tokens: tokens), base)
     }
 
-    private func store(home: Place? = Place(latitude: 47.0, longitude: -122.0)) -> PlaceStore {
-        let store = PlaceStore(defaults: UserDefaults(suiteName: "leaving-\(UUID())")!)
-        store.home = home
-        return store
-    }
+    private let home = Place(latitude: 47.0, longitude: -122.0)
 
     @Test func placesPersist() {
         let defaults = UserDefaults(suiteName: "places-\(UUID())")!
@@ -79,7 +75,7 @@ import Testing
 
     @Test func leaveFlowSendsArrival() async throws {
         let (api, base) = api([(200, #"{"send_at": 1796238120, "to": "Tom"}"#)])
-        let told = await LeaveFlow.run(store: store(), travel: { _ in 1680 }, api: api,
+        let told = await LeaveFlow.run(home: home, travel: { _ in 1680 }, api: api,
                                        now: Date(timeIntervalSince1970: 1796238000))
         let body = try #require(Stub.seen(base).first?.httpBody)
         #expect(try JSONSerialization.jsonObject(with: body) as? [String: Double] == ["home_at": 1796239680])
@@ -88,7 +84,7 @@ import Testing
 
     @Test func leaveFlowWithoutHomeTellsTom() async {
         let (api, base) = api([])
-        let told = await LeaveFlow.run(store: store(home: nil), travel: { _ in 1680 }, api: api, now: .now)
+        let told = await LeaveFlow.run(home: nil, travel: { _ in 1680 }, api: api, now: .now)
         #expect(Stub.seen(base).isEmpty)
         #expect(!told)
     }
@@ -96,14 +92,14 @@ import Testing
     @Test func leaveFlowWhenMapsFailsTellsTom() async {
         struct NoRoute: Error {}
         let (api, base) = api([])
-        let told = await LeaveFlow.run(store: store(), travel: { _ in throw NoRoute() }, api: api, now: .now)
+        let told = await LeaveFlow.run(home: home, travel: { _ in throw NoRoute() }, api: api, now: .now)
         #expect(Stub.seen(base).isEmpty)
         #expect(!told)
     }
 
     @Test func leaveFlowWhenKeeperFailsTellsTom() async {
         let (api, _) = api([(503, #"{"error": "down"}"#)])
-        let told = await LeaveFlow.run(store: store(), travel: { _ in 1680 }, api: api, now: .now)
+        let told = await LeaveFlow.run(home: home, travel: { _ in 1680 }, api: api, now: .now)
         #expect(!told)
     }
 

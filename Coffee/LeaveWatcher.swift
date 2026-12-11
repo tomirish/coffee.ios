@@ -67,7 +67,7 @@ import UserNotifications
     }
 
     private func leave() async {
-        guard await !LeaveFlow.run(store: .shared, travel: Self.drive, api: .live, now: .now) else { return }
+        guard await !LeaveFlow.run(home: PlaceStore.shared.home, travel: Self.drive, api: .live, now: .now) else { return }
         let content = UNMutableNotificationContent()
         content.title = "Coffee"
         content.body = LeaveFlow.failed
