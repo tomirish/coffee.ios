@@ -1,7 +1,15 @@
 import SwiftUI
 
+/// Hands the notification token iOS gives the app to PushTokens.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        MainActor.assumeIsolated { PushTokens.shared.notify(deviceToken) }
+    }
+}
+
 @main
 struct CoffeeApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var account = Account.shared
     @State private var store = Store(api: .live)
     @Environment(\.scenePhase) private var scenePhase

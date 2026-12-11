@@ -1,21 +1,39 @@
 import ActivityKit
 import Foundation
 import UIKit
+import UserNotifications
 
-/// The phone's Live Activity tokens, kept by the keeper under whoever is signed in (dev.tools
-/// apps/coffee: PUT /api/v1/devices/{id}). The start token lets the keeper start a card on a pot;
-/// a running card's own token lets it update and end that card.
+/// Every push token this phone has: the pot card's start and own token, the leaving card's start
+/// and own token, and the notification token. Missing ones are not sent.
+struct PushTokenSet: Equatable {
+    var start: Data
+    var activity: Data?
+    var leavingStart: Data?
+    var leaving: Data?
+    var notify: Data?
+}
+
+/// The phone's push tokens, kept by the keeper under whoever is signed in (dev.tools
+/// apps/coffee: PUT /api/v1/devices/{id}). A start token lets the keeper start a card (a pot, or
+/// leaving the office); a running card's own token lets it update and end that card; the
+/// notification token gets the leaving message.
 enum Pushes {
-    static func register(device: String, start: Data, activity: Data?, _ api: CoffeeAPI) async throws {
-        struct Tokens: Encodable {
+    static func register(device: String, tokens: PushTokenSet, _ api: CoffeeAPI) async throws {
+        struct Body: Encodable {
             var startToken: String
-            var activityToken: String?
+            var activityToken, leavingStartToken, leavingToken, notifyToken: String?
             enum CodingKeys: String, CodingKey {
                 case startToken = "start_token"
                 case activityToken = "activity_token"
+                case leavingStartToken = "leaving_start_token"
+                case leavingToken = "leaving_token"
+                case notifyToken = "notify_token"
             }
         }
-        try await api.send("PUT", "devices/" + device, body: Tokens(startToken: hex(start), activityToken: activity.map(hex)))
+        let body = Body(startToken: hex(tokens.start), activityToken: tokens.activity.map(hex),
+                        leavingStartToken: tokens.leavingStart.map(hex), leavingToken: tokens.leaving.map(hex),
+                        notifyToken: tokens.notify.map(hex))
+        try await api.send("PUT", "devices/" + device, body: body)
     }
 
     static func forget(device: String, _ api: CoffeeAPI) async throws {
@@ -29,12 +47,12 @@ enum Pushes {
 
 /// Follows the tokens iOS hands out and registers each new one. Started at launch while signed
 /// in: iOS also launches the app in the background when the keeper starts a card, and that is
-/// when the card's own token arrives.
+/// when the card's own token arrives. Also asks, once, for notifications (the leaving message).
 @MainActor final class PushTokens {
     static let shared = PushTokens()
 
-    private var start: Data?
-    private var activity: Data?
+    private var tokens: PushTokenSet?
+    private var pending = PushTokenSet(start: Data())
     private var tasks: [Task<Void, Never>] = []
     private let api = CoffeeAPI.live
 
@@ -44,39 +62,80 @@ enum Pushes {
         guard tasks.isEmpty else { return }
         tasks.append(Task {
             for await token in Activity<CoffeeActivityAttributes>.pushToStartTokenUpdates {
-                start = token
+                pending.start = token
+                await send()
+            }
+        })
+        tasks.append(Task {
+            for await token in Activity<LeavingActivityAttributes>.pushToStartTokenUpdates {
+                pending.leavingStart = token
                 await send()
             }
         })
         tasks.append(Task {
             for await card in Activity<CoffeeActivityAttributes>.activityUpdates { watch(card) }
         })
+        tasks.append(Task {
+            for await card in Activity<LeavingActivityAttributes>.activityUpdates { watch(card) }
+        })
         for card in Activity<CoffeeActivityAttributes>.activities { watch(card) }
+        for card in Activity<LeavingActivityAttributes>.activities { watch(card) }
+        tasks.append(Task {
+            let center = UNUserNotificationCenter.current()
+            guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
+            UIApplication.shared.registerForRemoteNotifications()
+        })
     }
 
-    /// Before signing out, while the sign-in still works: no more cards for this phone.
+    /// The notification token, from the app delegate.
+    func notify(_ token: Data) {
+        pending.notify = token
+        Task { await send() }
+    }
+
+    /// Before signing out, while the sign-in still works: no more cards or messages for this phone.
     func forget() async {
         tasks.forEach { $0.cancel() }
         tasks = []
-        start = nil
-        activity = nil
+        pending = PushTokenSet(start: Data())
+        tokens = nil
         for card in Activity<CoffeeActivityAttributes>.activities {
             await card.end(nil, dismissalPolicy: .immediate)
         }
+        for card in Activity<LeavingActivityAttributes>.activities {
+            await card.end(nil, dismissalPolicy: .immediate)
+        }
+        UIApplication.shared.unregisterForRemoteNotifications()
         if let device { try? await Pushes.forget(device: device, api) }
     }
 
     private func watch(_ card: Activity<CoffeeActivityAttributes>) {
         tasks.append(Task {
             for await token in card.pushTokenUpdates {
-                activity = token
+                pending.activity = token
                 await send()
             }
         })
     }
 
+    private func watch(_ card: Activity<LeavingActivityAttributes>) {
+        tasks.append(Task {
+            for await token in card.pushTokenUpdates {
+                pending.leaving = token
+                await send()
+            }
+        })
+    }
+
+    /// Registers once the pot card's start token is known (the keeper needs it), and again on
+    /// every change.
     private func send() async {
-        guard let start, let device else { return }
-        try? await Pushes.register(device: device, start: start, activity: activity, api)
+        guard !pending.start.isEmpty, pending != tokens, let device else { return }
+        tokens = pending
+        do {
+            try await Pushes.register(device: device, tokens: pending, api)
+        } catch {
+            tokens = nil  // try again on the next token
+        }
     }
 }
