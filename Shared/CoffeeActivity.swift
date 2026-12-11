@@ -8,23 +8,27 @@ struct CoffeeActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         /// "brewing", then "ready" after the first minute of warming.
         var state: String
+        /// The pot came on at, in Unix seconds. An older keeper leaves it out: no bar then.
+        var start: Double?
         /// Turns off at, in Unix seconds.
         var until: Double
 
         var turnsOff: Date { Date(timeIntervalSince1970: until) }
+
+        /// The span the card's warm-time bar runs down.
+        var warm: ClosedRange<Date>? {
+            guard let start, start < until else { return nil }
+            return Date(timeIntervalSince1970: start)...turnsOff
+        }
     }
 
     var name: String
 }
 
-/// What the card says, kept here so the tests can pin it.
+/// What the card says, kept here so the tests can pin it. The greeting under it is the app's
+/// (Clock.greeting).
 enum ActivityText {
-    /// "Brewing", then the app's greeting once the pot is ready: "Good morning, Julie".
-    static func headline(state: String, name: String, hour: Int) -> String {
-        state == "ready" ? Clock.greeting(hour: hour, name: name) : "Brewing"
-    }
-
-    static func detail(state: String) -> String? {
-        state == "ready" ? "Coffee is ready" : nil
+    static func title(state: String) -> String {
+        state == "ready" ? "Coffee is ready" : "Brewing"
     }
 }

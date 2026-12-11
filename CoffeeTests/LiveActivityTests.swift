@@ -16,17 +16,23 @@ import Testing
         // The keeper's content-state (dev.tools apps/coffee/keeper.py, _tell).
         let state = try JSONDecoder().decode(
             CoffeeActivityAttributes.ContentState.self,
-            from: Data(#"{"state": "ready", "until": 1796238000}"#.utf8))
-        #expect(state == .init(state: "ready", until: 1796238000))
+            from: Data(#"{"state": "ready", "start": 1796224500, "until": 1796238000}"#.utf8))
+        #expect(state == .init(state: "ready", start: 1796224500, until: 1796238000))
         #expect(state.turnsOff == Date(timeIntervalSince1970: 1796238000))
+        #expect(state.warm == Date(timeIntervalSince1970: 1796224500)...Date(timeIntervalSince1970: 1796238000))
     }
 
-    @Test func greetingForReady() {
-        #expect(ActivityText.headline(state: "ready", name: "Julie", hour: 6) == "Good morning, Julie")
-        #expect(ActivityText.headline(state: "ready", name: "Tom", hour: 19) == "Good evening, Tom")
-        #expect(ActivityText.headline(state: "brewing", name: "Julie", hour: 6) == "Brewing")
-        #expect(ActivityText.detail(state: "ready") == "Coffee is ready")
-        #expect(ActivityText.detail(state: "brewing") == nil)
+    @Test func contentStateFromAnOlderKeeperHasNoBar() throws {
+        let state = try JSONDecoder().decode(
+            CoffeeActivityAttributes.ContentState.self, from: Data(#"{"state": "brewing", "until": 1796238000}"#.utf8))
+        #expect(state.start == nil)
+        #expect(state.warm == nil)
+    }
+
+    @Test func cardWording() {
+        #expect(ActivityText.title(state: "ready") == "Coffee is ready")
+        #expect(ActivityText.title(state: "brewing") == "Brewing")
+        #expect(Clock.greeting(hour: 6, name: "Julie") == "Good morning, Julie")
     }
 
     @Test func registerSendsTokens() async throws {
