@@ -22,6 +22,18 @@ enum CoffeeActions {
         }
     }
 
+    /// Turns off at, 10 minutes at a time: the keeper's own steps, from the pot's current end.
+    static func moveUntil(minutes: Int, _ api: CoffeeAPI) async -> String {
+        struct Until: Encodable { var until: Double }
+        let done = minutes > 0 ? "Turns off \(minutes) minutes later." : "Turns off \(-minutes) minutes earlier."
+        return await answer(done) {
+            guard let until = try await api.get("session", as: Session.self).until else {
+                throw APIError(message: "Coffee's off.")
+            }
+            try await api.send("PUT", "session", body: Until(until: until + Double(minutes * 60)))
+        }
+    }
+
     /// Done, the keeper's own words when it refused, or the way back in when signed out.
     private static func answer(_ done: String, _ work: () async throws -> Void) async -> String {
         do {

@@ -39,9 +39,12 @@ targets:
         com.apple.developer.applesignin: [Default]
         # Shared with the widget: the snapshot it plans from (never the sign-in).
         com.apple.security.application-groups: [group.net.tomirish.coffee]
+        # Live Activity pushes from the keeper; distribution signing makes it production.
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_CFBundleDisplayName: Coffee
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # HTTPS only: no export-compliance question on each TestFlight upload.
@@ -72,6 +75,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee.widgets
+        # The Live Activity's buttons name the app's intents; only the app's build runs them.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGETS
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES

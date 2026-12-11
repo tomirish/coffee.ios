@@ -32,6 +32,9 @@ final class Account: TokenSource {
     private(set) var name: String?
     private let client: AuthClient
     private let snapshots: SnapshotStore
+    /// Runs first on a sign-out, while the sign-in still works (the app forgets its Live Activity
+    /// tokens at the keeper).
+    @ObservationIgnored var beforeSignOut: (@MainActor () async -> Void)?
 
     init(snapshots: SnapshotStore = .shared) {
         self.snapshots = snapshots
@@ -89,6 +92,7 @@ final class Account: TokenSource {
 
     /// Everywhere: every device this person is signed in on, for a lost phone.
     func signOut(everywhere: Bool) async {
+        await beforeSignOut?()
         try? await client.signOut(scope: everywhere ? .global : .local)
         signedIn = false
         name = nil
