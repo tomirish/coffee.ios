@@ -18,7 +18,11 @@ struct CoffeeApp: App {
         // Also on a background launch, when the keeper has just started a card: its token
         // arrives then.
         Account.shared.beforeSignOut = { await PushTokens.shared.forget() }
-        if Account.shared.signedIn { PushTokens.shared.follow() }
+        if Account.shared.signedIn {
+            PushTokens.shared.follow()
+            // Also on a background launch for an office exit: the monitor delivers it once watched.
+            LeaveWatcher.shared.sync()
+        }
     }
 
     var body: some Scene {

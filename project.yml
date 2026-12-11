@@ -45,6 +45,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.tomirish.coffee
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Coffee tells Julie when you leave the office. Your offices stay on this phone."
+        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: "Coffee tells Julie when you leave the office. Your offices stay on this phone."
         INFOPLIST_KEY_CFBundleDisplayName: Coffee
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # HTTPS only: no export-compliance question on each TestFlight upload.
