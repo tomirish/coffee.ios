@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Testing
 @testable import Coffee
@@ -123,6 +124,19 @@ import Testing
         let (api, _) = api([(503, #"{"error": "down"}"#)])
         let told = await LeaveFlow.run(home: home, travel: { _ in 1680 }, api: api, now: .now)
         #expect(!told)
+    }
+
+    /// CoreLocation aborts the app on a name it refuses ("Monitor name is not valid"), so the
+    /// real names are tried against the real CLMonitor.
+    @Test func monitorTakesCoffeesNames() async {
+        let monitor = await CLMonitor(LeaveWatcher.monitorName)
+        let office = Place(latitude: 47.1, longitude: -122.1, radius: 250)
+        let id = LeaveWatcher.identifier(office)
+        await monitor.add(CLMonitor.CircularGeographicCondition(
+            center: CLLocationCoordinate2D(latitude: office.latitude, longitude: office.longitude), radius: office.radius),
+            identifier: id, assuming: .unsatisfied)
+        #expect(await monitor.identifiers.contains(id))
+        await monitor.remove(id)
     }
 
     @Test func watchedCirclesChangeOnlyWhenOfficesDo() {

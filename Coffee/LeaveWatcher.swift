@@ -7,6 +7,8 @@ import UserNotifications
 /// decisions and has the tests.
 @MainActor final class LeaveWatcher {
     static let shared = LeaveWatcher()
+    /// CoreLocation aborts on a name it calls invalid: "coffee-places" was one. Letters only.
+    nonisolated static let monitorName = "CoffeePlaces"
 
     private var monitor: CLMonitor?
     private var events: Task<Void, Never>?
@@ -25,7 +27,7 @@ import UserNotifications
             if let existing = self.monitor {
                 monitor = existing
             } else {
-                monitor = await CLMonitor("coffee-places")
+                monitor = await CLMonitor(Self.monitorName)
                 self.monitor = monitor
             }
             if events == nil {
