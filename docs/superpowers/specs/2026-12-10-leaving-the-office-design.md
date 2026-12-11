@@ -118,5 +118,8 @@ New pieces:
 - Any signed-in person can use "Leaving"; it goes to everyone else (my call: Julie may want it too).
 - Card wording beyond the lines above; "Julie" is the recipient's first name from the keeper.
 - A pending message older than 10 minutes is dropped (my call: a stuck one never sends late).
+- **Tested on Tom first** (Tom, 2026-12-10): the keeper sends the notification to the sender
+  himself until it is switched to the others. That is a keeper setting, so switching to Julie
+  needs no app build; Julie's phone needs the build with notification permission before then.
 - Order: stage 1 (keeper, Worker, app, Julie's permission; Tom retires his Shortcut) shipped to Tom first,
   then Julie's build; stage 2 after Apple grants the entitlement.
