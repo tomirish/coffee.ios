@@ -11,6 +11,8 @@ struct PlacePicker: View {
     @State private var draft: Place?
     @State private var camera: MapCameraPosition = .automatic
     @State private var finding = false
+    // Open search hides the Save button: picking a result closes it.
+    @State private var searching = false
 
     init(title: String, place: Place?, save: @escaping (Place) -> Void) {
         self.title = title
@@ -56,7 +58,7 @@ struct PlacePicker: View {
                 .listStyle(.plain)
                 if draft != nil { editor }
             }
-            .searchable(text: $search.query, placement: .navigationBarDrawer(displayMode: .always),
+            .searchable(text: $search.query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Search or Enter Address")
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -119,6 +121,7 @@ struct PlacePicker: View {
         draft = place
         camera = Self.framing(place)
         search.query = ""
+        searching = false
     }
 
     /// The camera that shows the whole circle with some room around it.
