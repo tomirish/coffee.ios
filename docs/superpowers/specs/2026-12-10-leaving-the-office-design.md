@@ -13,8 +13,9 @@ and stop a wrong one without counting on Siri.
 
 ## What it does
 
-1. **Tom leaves an office.** The Work Focus turns off; his Shortcut works out the drive home as
-   today and, in place of Messages, runs Coffee's "Leaving" action with that arrival time.
+1. **Tom leaves an office.** Coffee itself notices: iOS wakes it when Tom's phone leaves one of
+   the offices marked in Coffee. It asks Apple Maps for the drive home and tells the keeper. No
+   Work Focus and no Shortcut (Tom: "let's just be gps bound"); the Shortcut is retired.
 2. **A card on Tom's phone, shown on CarPlay too.** "Telling Julie in 1:58 · home about 5:40",
    counting down two minutes, with **Cancel** and **Send now** on the phone's lock screen and
    Dynamic Island. CarPlay shows the same card without buttons (iOS disables them there).
@@ -46,6 +47,9 @@ Phone lock screen                      CarPlay (stage 1)
 
 ## Approaches considered
 
+- **Trigger on the Work Focus through Tom's Shortcut** (the first draft): works today, but leans
+  on a Focus and a Shortcut that can be switched off or edited by accident. Rejected for GPS in
+  Coffee itself.
 - **Keep Messages, change the Shortcut** (ask before texting): no app work, but still a text, and
   Shortcuts cannot time out a question, so "do nothing sends it" is not possible. Rejected.
 - **A new family app:** clean name and icon on CarPlay, but rebuilds sign-in, push registration,
@@ -66,10 +70,18 @@ Phone lock screen                      CarPlay (stage 1)
 
 New pieces:
 
-1. **App: "Leaving" App Intent** (a `LiveActivityIntent`, so it can start a card from the
-   background), with one parameter: the arrival time (a date) from the Shortcut. It calls
-   `POST /api/v1/leaving {"home_at": …}` and starts a local `LeavingActivityAttributes` card with
-   the keeper's `send_at`, registering the card's push token like the pot card.
+1. **App: places and leaving.** In settings, "This is an office" and "This is home" mark the
+   phone's current location (my call: marked while there, any number of offices; iOS monitors up
+   to 20 circles, about 150 m each, never under 100 m). Coffee watches them with `CLMonitor`, which
+   wakes it in the background on an exit, even after it was quit. On leaving an office it gets
+   the drive time home from Apple Maps (`MKDirections`) and calls
+   `POST /api/v1/leaving {"home_at": …}`. The places stay on the phone. Needs location "Always"
+   on the sender's phone only; asked when the first office is marked.
+1b. **The card is started by push.** iOS does not let an app start a Live Activity from the
+   background, so the keeper push-to-starts a `LeavingActivityAttributes` card on the sender's
+   phones, as it starts the pot card. A push-to-start token is per card type, so the app
+   registers a second start token (`leaving_start_token`) on the devices route, and the card's
+   own token for updates, as `Pushes.swift` does for the pot card.
 2. **Keeper: one pending message per sender.** `POST /api/v1/leaving` stores
    `{from, home_at, send_at = now + 120}` (a new one replaces an older one); `DELETE` cancels;
    `POST /api/v1/leaving/send` sends now. At `send_at` the tick sends an alert to every other
@@ -79,8 +91,8 @@ New pieces:
    sign-in) and registers its APNs device token on the same devices route (`notify_token`).
 4. **Worker: `/push` gains `type: "alert"`** (topic `net.tomirish.coffee`, `apns-push-type: alert`),
    still accepted only with the keeper's signature.
-5. **Shortcut:** Tom swaps the Messages step for Coffee's "Leaving" action. Fallback: if the action
-   fails (keeper unreachable), the Shortcut texts as today (my call: no worse than now).
+5. **When it cannot reach the keeper:** Coffee shows a notification on Tom's phone, "Couldn't
+   tell Julie you're leaving" (my call: he can text her himself; nothing silent).
 6. **Stage 2, CarPlay:** the `com.apple.developer.carplay-driving-task` entitlement (Tom requests
    it); a `CPTemplateApplicationScene` showing one information screen: the pending message with
    Cancel / Send now, or "Nothing to send" when none is pending. Same App Intents underneath.
@@ -91,7 +103,10 @@ New pieces:
   `coffee-api.tomirish.net`. Widening `/push` from Live Activity pushes to alerts needs Tom's
   explicit yes (the 2026-12-10 decision approved Live Activity pushes only); it stays keeper-signed.
   A person can only message the other people signed in to Coffee (today: Tom and Julie).
-- **Privacy:** only the arrival time leaves Tom's phone; no office name, no location.
+- **Privacy:** only the arrival time leaves Tom's phone; no office name, no location. The office
+  and home circles live on the phone only, never in the keeper or this public repo.
+- **Exits are late by design:** iOS reports an exit once the phone is clearly outside the circle,
+  so the card appears a block or two after Tom pulls out.
 - **Monitoring ships with it:** `coffee_push_total{event="leaving"}`; `coffee-push-failing` widens
   to include it, so a message that cannot reach Apple alerts.
 - **Apple:** a TestFlight build uses production APNs, as the pot card does. CarPlay needs the
@@ -103,5 +118,5 @@ New pieces:
 - Any signed-in person can use "Leaving"; it goes to everyone else (my call: Julie may want it too).
 - Card wording beyond the lines above; "Julie" is the recipient's first name from the keeper.
 - A pending message older than 10 minutes is dropped (my call: a stuck one never sends late).
-- Order: stage 1 (keeper, Worker, app, Tom's Shortcut, Julie's permission) shipped to Tom first,
+- Order: stage 1 (keeper, Worker, app, Julie's permission; Tom retires his Shortcut) shipped to Tom first,
   then Julie's build; stage 2 after Apple grants the entitlement.
