@@ -60,3 +60,28 @@ struct SessionsAPI: Sendable {
         return data
     }
 }
+
+/// What this device calls itself in the list of sign-ins: its model, from a fixed map. iOS gives
+/// apps the name the owner chose only with a special entitlement, so it isn't that.
+enum DeviceName {
+    private static let models = ["iPhone19,4": "iPhone Duo"]
+
+    static func name(forModel model: String) -> String {
+        models[model] ?? "iPhone"
+    }
+
+    static var current: String {
+        #if targetEnvironment(simulator)
+        return "iPhone Simulator"
+        #else
+        // Coffee run on a Mac reports the Mac's chip, not a model.
+        if ProcessInfo.processInfo.isiOSAppOnMac { return "Mac" }
+        var info = utsname()
+        uname(&info)
+        let model = withUnsafeBytes(of: &info.machine) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        return name(forModel: model)
+        #endif
+    }
+}

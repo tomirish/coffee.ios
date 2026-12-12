@@ -76,3 +76,8 @@ import Testing
         await #expect(throws: APIError(message: "The accounts answered 500", status: 500)) { try await sessions.endOthers() }
     }
 }
+
+@Test(arguments: [("iPhone19,4", "iPhone Duo"), ("iPhone99,9", "iPhone")])
+func theModelNamesTheDevice(model: String, name: String) {
+    #expect(DeviceName.name(forModel: model) == name)
+}
