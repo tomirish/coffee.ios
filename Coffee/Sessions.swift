@@ -9,6 +9,22 @@ struct SignedInDevice: Decodable, Identifiable, Equatable, Sendable {
     let thisDevice: Bool
 }
 
+extension SignedInDevice {
+    /// A sign-in from before devices named themselves has no name.
+    var label: String { name ?? "Unknown device" }
+
+    /// By the day: a token refresh moves it about hourly, so "now" would claim more than it knows.
+    func lastUsedText(now: Date, calendar: Calendar) -> String {
+        if calendar.isDate(lastUsed, inSameDayAs: now) { return "Last used Today" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(lastUsed, inSameDayAs: yesterday) {
+            return "Last used Yesterday"
+        }
+        let day = Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
+            .month(.abbreviated).day()
+        return "Last used \(lastUsed.formatted(day))"
+    }
+}
+
 /// This person's sign-ins, listed and ended through the accounts' own functions
 /// (coffee.ios supabase/migrations, own_sessions). Each acts only on the caller's own sessions.
 struct SessionsAPI: Sendable {

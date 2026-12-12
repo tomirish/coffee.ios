@@ -49,7 +49,7 @@ final class Account: TokenSource {
             for await (_, session) in events {
                 self?.signedIn = session != nil
                 self?.name = Self.name(of: session)
-                // Signed out here or anywhere else (another phone's "sign out everywhere").
+                // Signed out here or from another device's Account screen.
                 if session == nil { self?.forgetWidget() }
             }
         }
@@ -68,7 +68,7 @@ final class Account: TokenSource {
         try await refusedMeansSignedOut { try await client.refreshSession().accessToken }
     }
 
-    /// No session, or the accounts refused it (revoked, signed out everywhere): signed out.
+    /// No session, or the accounts refused it (revoked, or ended from another device): signed out.
     /// Anything else, a network failure above all, is passed on as it is.
     private func refusedMeansSignedOut(_ get: () async throws -> String) async throws -> String {
         do {
@@ -86,16 +86,16 @@ final class Account: TokenSource {
         (400..<500).contains(status) && ![408, 429].contains(status)
     }
 
-    func signedOut() async { await signOut(everywhere: false) }
+    func signedOut() async { await signOut() }
 
     func signInWithApple(idToken: String, nonce: String) async throws {
         _ = try await client.signInWithIdToken(credentials: .init(provider: .apple, idToken: idToken, nonce: nonce))
     }
 
-    /// Everywhere: every device this person is signed in on, for a lost phone.
-    func signOut(everywhere: Bool) async {
+    /// Signs this device out. Other devices are ended from the Account screen (SessionsAPI).
+    func signOut() async {
         await beforeSignOut?()
-        try? await client.signOut(scope: everywhere ? .global : .local)
+        try? await client.signOut(scope: .local)
         signedIn = false
         name = nil
         forgetWidget()

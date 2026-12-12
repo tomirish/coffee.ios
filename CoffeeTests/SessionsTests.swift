@@ -81,3 +81,30 @@ import Testing
 func theModelNamesTheDevice(model: String, name: String) {
     #expect(DeviceName.name(forModel: model) == name)
 }
+
+@Suite struct DeviceRows {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+    /// 2026-12-11 12:00 UTC.
+    private let now = Date(timeIntervalSince1970: 1_796_990_400)
+
+    private func device(_ lastUsed: Date, name: String? = "iPhone Duo") -> SignedInDevice {
+        SignedInDevice(id: UUID(uuidString: "00000000-0000-4000-8000-0000000000a2")!, name: name, lastUsed: lastUsed, thisDevice: false)
+    }
+
+    @Test func lastUsedReadsByTheDay() {
+        #expect(device(now.addingTimeInterval(-60)).lastUsedText(now: now, calendar: calendar) == "Last used Today")
+        #expect(device(now.addingTimeInterval(-86_400)).lastUsedText(now: now, calendar: calendar) == "Last used Yesterday")
+        // 2026-12-06 09:00 UTC
+        #expect(device(Date(timeIntervalSince1970: 1_796_547_600)).lastUsedText(now: now, calendar: calendar) == "Last used Dec 6")
+    }
+
+    @Test func anUnnamedSessionIsAnUnknownDevice() {
+        #expect(device(now, name: nil).label == "Unknown device")
+        #expect(device(now).label == "iPhone Duo")
+    }
+}

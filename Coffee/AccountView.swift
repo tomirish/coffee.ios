@@ -1,12 +1,22 @@
 import SwiftUI
 
-/// Who is signed in, and signing out: of this iPhone, or everywhere (for a lost phone).
+/// Who is signed in, and signing out: this iPhone, or any of the person's other devices.
 struct AccountView: View {
     let account: Account
+    var sessions = SessionsAPI.live
     @Environment(\.dismiss) private var dismiss
     @State private var offices = PlaceStore.shared.offices
     @State private var home = PlaceStore.shared.home
     @State private var editing: Editing?
+    @State private var others: Others = .loading
+    @State private var ending: SignedInDevice?
+    @State private var endingAll = false
+
+    /// The person's other sign-ins, as last loaded.
+    private enum Others {
+        case loading, failed
+        case loaded([SignedInDevice])
+    }
 
     /// Which place the Location screen is setting.
     private enum Editing: Identifiable {
@@ -46,14 +56,67 @@ struct AccountView: View {
                          + "Your offices and home stay on this phone.")
                 }
                 Section {
-                    Button("Sign out of this iPhone", role: .destructive) {
-                        Task { await account.signOut(everywhere: false) }
+                    HStack {
+                        Text("This iPhone")
+                        Spacer()
+                        Button("Sign out", role: .destructive) {
+                            Task { await account.signOut() }
+                        }
+                        .buttonStyle(.borderless)
                     }
-                    Button("Sign out everywhere", role: .destructive) {
-                        Task { await account.signOut(everywhere: true) }
+                }
+                Section {
+                    switch others {
+                    case .loading:
+                        ProgressView()
+                    case .failed:
+                        Text("Couldn't load your devices").foregroundStyle(.secondary)
+                    case .loaded(let devices) where devices.isEmpty:
+                        Text("No other devices").foregroundStyle(.secondary)
+                    case .loaded(let devices):
+                        ForEach(devices) { device in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    // Text a device sent: shown as it is, never read as markdown.
+                                    Text(verbatim: device.label)
+                                    Text(verbatim: device.lastUsedText(now: .now, calendar: .current))
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Sign out", role: .destructive) { ending = device }
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                        Button("Sign out of all other devices", role: .destructive) { endingAll = true }
                     }
+                } header: {
+                    Text("Other devices")
                 } footer: {
-                    Text("Everywhere signs you out on every device, for a lost phone.")
+                    Text("A device you sign out stops working within the hour.")
+                }
+            }
+            .task { await loadOthers() }
+            .refreshable { await loadOthers() }
+            .confirmationDialog(
+                ending.map { "Sign out \($0.label)?" } ?? "",
+                isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }),
+                titleVisibility: .visible,
+                presenting: ending
+            ) { device in
+                Button("Sign out", role: .destructive) {
+                    Task {
+                        try? await sessions.end(device.id)
+                        await loadOthers()
+                    }
+                }
+            }
+            .confirmationDialog("Sign out of all other devices?", isPresented: $endingAll, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) {
+                    Task {
+                        try? await sessions.endOthers()
+                        await loadOthers()
+                    }
                 }
             }
             .navigationTitle("Account")
@@ -78,6 +141,15 @@ struct AccountView: View {
 
     private func label(_ place: Place, or fallback: String) -> String {
         place.name.isEmpty ? fallback : place.name
+    }
+
+    /// Lists the other devices again. A device already gone simply isn't in the list.
+    private func loadOthers() async {
+        do {
+            others = .loaded(try await sessions.list().filter { !$0.thisDevice })
+        } catch {
+            others = .failed
+        }
     }
 
     /// Shows the saved places, then watches the offices again.
