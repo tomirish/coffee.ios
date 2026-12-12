@@ -217,7 +217,36 @@ begin
   end loop;
 end $$;
 
+-- The grants themselves: the caller check above would refuse anon even without the revokes,
+-- so a lost revoke shows only here.
 reset role;
+do $$
+declare
+  fn text;
+begin
+  foreach fn in array array[
+    'public.my_sessions()',
+    'public.name_my_session(text)',
+    'public.end_my_session(uuid)',
+    'public.end_my_other_sessions()'
+  ] loop
+    if has_function_privilege('anon', fn, 'execute') then
+      raise exception 'anon can execute %', fn;
+    end if;
+    if not has_function_privilege('authenticated', fn, 'execute') then
+      raise exception 'authenticated cannot execute %', fn;
+    end if;
+  end loop;
+  foreach fn in array array['private.caller_session()', 'private.is_device_name(text)'] loop
+    if has_function_privilege('anon', fn, 'execute') or has_function_privilege('authenticated', fn, 'execute') then
+      raise exception '% is executable outside the definer functions', fn;
+    end if;
+  end loop;
+  if has_schema_privilege('authenticated', 'private', 'usage') or has_schema_privilege('anon', 'private', 'usage') then
+    raise exception 'the private schema is usable by a client role';
+  end if;
+end $$;
+
 select 'ok' as result;
 
 rollback;
