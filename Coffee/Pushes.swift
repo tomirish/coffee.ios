@@ -1,4 +1,5 @@
 import ActivityKit
+import CoreLocation
 import Foundation
 import UIKit
 import UserNotifications
@@ -16,23 +17,27 @@ struct PushTokenSet: Equatable {
 /// The phone's push tokens, kept by the keeper under whoever is signed in (dev.tools
 /// apps/coffee: PUT /api/v1/devices/{id}). A start token lets the keeper start a card (a pot, or
 /// leaving the office); a running card's own token lets it update and end that card; the
-/// notification token gets the leaving message.
+/// notification token gets the leaving message and the Coffee is ready notification. The choice
+/// and away say which of the pot's pushes this phone gets.
 enum Pushes {
-    static func register(device: String, tokens: PushTokenSet, _ api: CoffeeAPI) async throws {
+    static func register(device: String, tokens: PushTokenSet, delivery: Delivery, _ api: CoffeeAPI) async throws {
         struct Body: Encodable {
             var startToken: String
             var activityToken, leavingStartToken, leavingToken, notifyToken: String?
+            var choice: String
+            var away: Bool
             enum CodingKeys: String, CodingKey {
                 case startToken = "start_token"
                 case activityToken = "activity_token"
                 case leavingStartToken = "leaving_start_token"
                 case leavingToken = "leaving_token"
                 case notifyToken = "notify_token"
+                case choice, away
             }
         }
         let body = Body(startToken: hex(tokens.start), activityToken: tokens.activity.map(hex),
                         leavingStartToken: tokens.leavingStart.map(hex), leavingToken: tokens.leaving.map(hex),
-                        notifyToken: tokens.notify.map(hex))
+                        notifyToken: tokens.notify.map(hex), choice: delivery.choice.rawValue, away: delivery.away)
         try await api.send("PUT", "devices/" + device, body: body)
     }
 
@@ -53,6 +58,8 @@ enum Pushes {
 
     private var tokens: PushTokenSet?
     private var pending = PushTokenSet(start: Data())
+    private var sent: Delivery?
+    private var delivery = Delivery(choice: .activity, away: false)
     private var tasks: [Task<Void, Never>] = []
     private let api = CoffeeAPI.live
 
@@ -60,6 +67,8 @@ enum Pushes {
 
     func follow() {
         guard tasks.isEmpty else { return }
+        delivery = ReadyStore.shared.delivery(
+            home: PlaceStore.shared.home, always: CLLocationManager().authorizationStatus == .authorizedAlways)
         tasks.append(Task {
             for await token in Activity<CoffeeActivityAttributes>.pushToStartTokenUpdates {
                 pending.start = token
@@ -93,12 +102,28 @@ enum Pushes {
         Task { await send() }
     }
 
+    /// The choice or away changed: register again. Leaving the Live Activity ends the pot card on
+    /// this phone at once and stops sending its token.
+    func deliver(_ delivery: Delivery) {
+        self.delivery = delivery
+        if delivery.choice != .activity {
+            pending.activity = nil
+            Task {
+                for card in Activity<CoffeeActivityAttributes>.activities {
+                    await card.end(nil, dismissalPolicy: .immediate)
+                }
+            }
+        }
+        Task { await send() }
+    }
+
     /// Before signing out, while the sign-in still works: no more cards or messages for this phone.
     func forget() async {
         tasks.forEach { $0.cancel() }
         tasks = []
         pending = PushTokenSet(start: Data())
         tokens = nil
+        sent = nil
         for card in Activity<CoffeeActivityAttributes>.activities {
             await card.end(nil, dismissalPolicy: .immediate)
         }
@@ -111,7 +136,7 @@ enum Pushes {
 
     private func watch(_ card: Activity<CoffeeActivityAttributes>) {
         tasks.append(Task {
-            for await token in card.pushTokenUpdates {
+            for await token in card.pushTokenUpdates where delivery.choice == .activity {
                 pending.activity = token
                 await send()
             }
@@ -128,14 +153,16 @@ enum Pushes {
     }
 
     /// Registers once the pot card's start token is known (the keeper needs it), and again on
-    /// every change.
+    /// every change of a token, the choice or away.
     private func send() async {
-        guard !pending.start.isEmpty, pending != tokens, let device else { return }
+        guard !pending.start.isEmpty, pending != tokens || delivery != sent, let device else { return }
         tokens = pending
+        sent = delivery
         do {
-            try await Pushes.register(device: device, tokens: pending, api)
+            try await Pushes.register(device: device, tokens: pending, delivery: delivery, api)
         } catch {
-            tokens = nil  // try again on the next token
+            tokens = nil  // try again on the next change
+            sent = nil
         }
     }
 }

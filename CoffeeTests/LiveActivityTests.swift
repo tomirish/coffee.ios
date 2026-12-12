@@ -39,20 +39,31 @@ import Testing
         let (api, base) = api([(200, #"{"ok": true}"#)])
         let tokens = PushTokenSet(start: Data([0xab, 0x01]), activity: Data([0x0f]), leavingStart: Data([0x0a]),
                                   leaving: Data([0x0b]), notify: Data([0x0c]))
-        try await Pushes.register(device: "3F2A-11", tokens: tokens, api)
+        try await Pushes.register(device: "3F2A-11", tokens: tokens, delivery: Delivery(choice: .activity, away: false), api)
         let sent = try #require(Stub.seen(base).first)
         #expect("\(sent.httpMethod!) \(sent.url!.path())" == "PUT /api/v1/devices/3F2A-11")
         let body = try #require(sent.httpBody)
-        #expect(try JSONSerialization.jsonObject(with: body) as? [String: String]
+        #expect(try JSONSerialization.jsonObject(with: body) as? NSDictionary
                 == ["start_token": "ab01", "activity_token": "0f", "leaving_start_token": "0a",
-                    "leaving_token": "0b", "notify_token": "0c"])
+                    "leaving_token": "0b", "notify_token": "0c", "choice": "activity", "away": false])
     }
 
     @Test func registerWithoutAnActivitySendsTheStartTokenOnly() async throws {
         let (api, base) = api([(200, #"{"ok": true}"#)])
-        try await Pushes.register(device: "p1", tokens: PushTokenSet(start: Data([0xff])), api)
+        try await Pushes.register(device: "p1", tokens: PushTokenSet(start: Data([0xff])),
+                                  delivery: Delivery(choice: .activity, away: false), api)
         let body = try #require(Stub.seen(base).first?.httpBody)
-        #expect(try JSONSerialization.jsonObject(with: body) as? [String: String] == ["start_token": "ff"])
+        #expect(try JSONSerialization.jsonObject(with: body) as? NSDictionary
+                == ["start_token": "ff", "choice": "activity", "away": false])
+    }
+
+    @Test func registerSendsTheChoiceAndAway() async throws {
+        let (api, base) = api([(200, #"{"ok": true}"#)])
+        try await Pushes.register(device: "p1", tokens: PushTokenSet(start: Data([0xff])),
+                                  delivery: Delivery(choice: .notify, away: true), api)
+        let body = try #require(Stub.seen(base).first?.httpBody)
+        #expect(try JSONSerialization.jsonObject(with: body) as? NSDictionary
+                == ["start_token": "ff", "choice": "notify", "away": true])
     }
 
     @Test func signOutForgetsThePhone() async throws {
