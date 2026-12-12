@@ -29,8 +29,8 @@ struct PotActivity: Widget {
             } compactLeading: {
                 Image(systemName: "cup.and.heat.waves.fill").foregroundStyle(Color("AccentColor"))
             } compactTrailing: {
-                Text(timerInterval: Date.now...max(.now, context.state.turnsOff), countsDown: true)
-                    .monospacedDigit().frame(maxWidth: 52)
+                // A ring, not the countdown: "1:38:00" does not fit the compact spot (Tom, 2026-12-12).
+                WarmRing(warm: context.state.warm ?? Date.now...max(.now, context.state.turnsOff))
             } minimal: {
                 Image(systemName: "cup.and.heat.waves.fill").foregroundStyle(Color("AccentColor"))
             }
@@ -91,5 +91,21 @@ struct TimeButtons: View {
         }
         .buttonStyle(.bordered)
         .tint(Color("AccentColor"))
+    }
+}
+
+/// The warm time left as a ring that empties, live without a push; fits every phone's island.
+struct WarmRing: View {
+    let warm: ClosedRange<Date>
+
+    var body: some View {
+        ProgressView(timerInterval: warm, countsDown: true) {
+            EmptyView()
+        } currentValueLabel: {
+            EmptyView()
+        }
+        .progressViewStyle(.circular)
+        .tint(Color("AccentColor"))
+        .frame(width: 18, height: 18)
     }
 }
