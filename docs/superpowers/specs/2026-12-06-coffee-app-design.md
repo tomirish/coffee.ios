@@ -35,7 +35,8 @@ pot. Tomorrow widget. Control Center "Make coffee".
 sizes in the Duo simulator.
 
 **Sign-in.** Sign in with Apple only, app and site; allow list Tom and Julie. Sign in once, stay
-signed in, no Face ID. Account screen: both see, and can sign out, each other's phones. Away from
+signed in, no Face ID. Account screen: each person sees and can sign out their own devices, not
+each other's (2026-12-11, `docs/superpowers/plans/2026-12-11-sign-out-per-device.md`). Away from
 home via Cloudflare Tunnel, no Tailscale for Julie. Later: a Cloudflare sign-in button. Apple
 Developer Program active, team "Tom Irish".
 
