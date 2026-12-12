@@ -9,6 +9,8 @@ import WidgetKit
 /// person may use is in their account (app_metadata.apps), set by ISAC, checked by the coffee Worker.
 enum Accounts {
     static let url = URL(string: "https://whjtqpfesffwyrxvupbo.supabase.co/auth/v1")!
+    /// The accounts' own functions (coffee.ios supabase/migrations), as PostgREST serves them.
+    static let rest = URL(string: "https://whjtqpfesffwyrxvupbo.supabase.co/rest/v1/")!
     /// Publishable by design: it opens nothing without a sign-in.
     static let key = "sb_publishable_Ey-OQjc8iM8jLnlBoUSlFg_eVxeV9yj"
 }

@@ -38,6 +38,44 @@ struct SSEParser {
     }
 }
 
+/// Requests that carry the person's sign-in, for the keeper and the accounts alike.
+struct SignedRequests: Sendable {
+    var urlSession: URLSession
+    /// Who is signed in; every request carries their token. None: sent as it is.
+    var tokens: (any TokenSource)?
+
+    /// Sends with the sign-in. Refused (401, or 403: from the keeper before ISAC has added Coffee
+    /// to a new account, from the accounts for a sign-in that has ended): one refresh and one retry. Still 401, or the account itself refused: signed
+    /// out. No connection is only an error: being offline never signs anyone out.
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        guard let tokens else { return try await urlSession.data(for: request) }
+        var request = request
+        request.setValue("Bearer \(try await Self.ask(tokens) { try await $0.token() })", forHTTPHeaderField: "Authorization")
+        var (data, response) = try await urlSession.data(for: request)
+        guard [401, 403].contains((response as? HTTPURLResponse)?.statusCode) else { return (data, response) }
+        request.setValue("Bearer \(try await Self.ask(tokens) { try await $0.refreshed() })", forHTTPHeaderField: "Authorization")
+        (data, response) = try await urlSession.data(for: request)
+        if (response as? HTTPURLResponse)?.statusCode == 401 {
+            await tokens.signedOut()
+            throw APIError.signedOut
+        }
+        return (data, response)
+    }
+
+    /// A token. When the accounts refused it (the token source throws `APIError.signedOut`),
+    /// sign out; anything else, a network failure above all, is only passed on.
+    private static func ask(
+        _ tokens: any TokenSource, _ get: (any TokenSource) async throws -> String
+    ) async throws -> String {
+        do {
+            return try await get(tokens)
+        } catch let error as APIError where error == .signedOut {
+            await tokens.signedOut()
+            throw APIError.signedOut
+        }
+    }
+}
+
 struct CoffeeAPI: Sendable {
     /// The keeper, through the coffee Worker, which checks the sign-in (dev.tools
     /// apps/coffee/worker). One for the screens and Siri alike, sharing one sign-in.
@@ -70,6 +108,10 @@ struct CoffeeAPI: Sendable {
         return request
     }
 
+    private func signed(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        try await SignedRequests(urlSession: urlSession, tokens: tokens).data(for: request)
+    }
+
     func get<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
         let (data, response) = try await signed(request("GET", path))
         try Self.check(data, response)
@@ -86,37 +128,6 @@ struct CoffeeAPI: Sendable {
         let (data, response) = try await signed(request(method, path, body: body))
         try Self.check(data, response)
         return try Self.decoder.decode(T.self, from: data)
-    }
-
-    /// Sends with the sign-in. Refused (401, or 403 before ISAC has added Coffee to a new
-    /// account): one refresh and one retry. Still 401, or the account itself refused: signed
-    /// out. No connection is only an error: being offline never signs anyone out.
-    private func signed(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        guard let tokens else { return try await urlSession.data(for: request) }
-        var request = request
-        request.setValue("Bearer \(try await Self.ask(tokens) { try await $0.token() })", forHTTPHeaderField: "Authorization")
-        var (data, response) = try await urlSession.data(for: request)
-        guard [401, 403].contains((response as? HTTPURLResponse)?.statusCode) else { return (data, response) }
-        request.setValue("Bearer \(try await Self.ask(tokens) { try await $0.refreshed() })", forHTTPHeaderField: "Authorization")
-        (data, response) = try await urlSession.data(for: request)
-        if (response as? HTTPURLResponse)?.statusCode == 401 {
-            await tokens.signedOut()
-            throw APIError.signedOut
-        }
-        return (data, response)
-    }
-
-    /// A token. When the accounts refused it (the token source throws `APIError.signedOut`),
-    /// sign out; anything else, a network failure above all, is only passed on.
-    private static func ask(
-        _ tokens: any TokenSource, _ get: (any TokenSource) async throws -> String
-    ) async throws -> String {
-        do {
-            return try await get(tokens)
-        } catch let error as APIError where error == .signedOut {
-            await tokens.signedOut()
-            throw APIError.signedOut
-        }
     }
 
     static func check(_ data: Data, _ response: URLResponse) throws {
