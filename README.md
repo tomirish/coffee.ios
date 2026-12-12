@@ -19,8 +19,11 @@ by side, through Apple's split (`UIArrangementViewController`). Needs iOS 27.1 o
 
 Sign in with Apple, once; the app stays signed in. Accounts are our family's own (a Supabase
 project); which apps each person may use is set in their account, and the coffee Worker in front
-of the keeper checks it on every request. The person button next to the greeting signs out of
-this iPhone, or everywhere for a lost phone. No Tailscale is needed on the phone.
+of the keeper checks it on every request. The person button next to the greeting opens Account:
+"This iPhone" signs out here, and "Other devices" lists your other sign-ins by name and the day
+last used, each with Sign out, plus "Sign out of all other devices" for a lost phone. Each person
+sees only their own devices; a device signed out from another stops working within the hour. The
+list comes from the accounts' own functions in `supabase/`. No Tailscale is needed on the phone.
 
 ## Siri and Shortcuts
 
@@ -88,7 +91,9 @@ can go up again.
 | `CoffeeWidgets/` | The home screen widget |
 | `Coffee/ContentView.swift` | The screen |
 | `Coffee/Account.swift` | Who is signed in: the session, its renewal, the Keychain |
-| `Coffee/SignInView.swift`, `Coffee/AccountView.swift` | Sign in with Apple; Coffee's ready, the places, signing out |
+| `Coffee/SignInView.swift`, `Coffee/AccountView.swift` | Sign in with Apple; Coffee's ready, the places, signing out here or on your other devices |
+| `Coffee/Sessions.swift` | Your sign-ins: list, name and end them |
+| `supabase/` | The accounts' own-sessions functions: the migration and its SQL test |
 | `Coffee/Intents.swift` | Siri and Shortcuts |
 | `Coffee/Ready.swift` | Coffee's ready: this phone's choice, "Only when I'm home", when it counts as away |
 | `Coffee/PlaceWatcher.swift` | Watches the office and home circles (leaving the office, home or away) |

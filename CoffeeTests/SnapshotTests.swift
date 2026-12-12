@@ -134,7 +134,7 @@ final class Reloads: @unchecked Sendable {
 
     @Test func aSessionEndedElsewhereClearsTheSnapshot() async throws {
         // No session on this test phone: the accounts' first event is a missing session, as after
-        // "sign out everywhere" from the other phone.
+        // the other phone signed this one out.
         snapshots.save(try CoffeeAPI.decoder.decode(Snapshot.self, from: Data(#"{"session": \#(warming), "days": []}"#.utf8)))
         let account = Account(snapshots: snapshots)
         for _ in 0..<40 where snapshots.load() != nil { try await Task.sleep(for: .milliseconds(50)) }
@@ -144,7 +144,7 @@ final class Reloads: @unchecked Sendable {
 
     @Test func signOutClearsTheSnapshot() async throws {
         snapshots.save(try CoffeeAPI.decoder.decode(Snapshot.self, from: Data(#"{"session": \#(warming), "days": []}"#.utf8)))
-        await Account(snapshots: snapshots).signOut(everywhere: false)
+        await Account(snapshots: snapshots).signOut()
         #expect(snapshots.load() == nil)
     }
 }
