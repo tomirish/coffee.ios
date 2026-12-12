@@ -129,9 +129,9 @@ import Testing
     /// CoreLocation aborts the app on a name it refuses ("Monitor name is not valid"), so the
     /// real names are tried against the real CLMonitor.
     @Test func monitorTakesCoffeesNames() async {
-        let monitor = await CLMonitor(LeaveWatcher.monitorName)
+        let monitor = await CLMonitor(PlaceWatcher.monitorName)
         let office = Place(latitude: 47.1, longitude: -122.1, radius: 250)
-        let id = LeaveWatcher.identifier(office)
+        let id = PlaceWatcher.identifier(office)
         await monitor.add(CLMonitor.CircularGeographicCondition(
             center: CLLocationCoordinate2D(latitude: office.latitude, longitude: office.longitude), radius: office.radius),
             identifier: id, assuming: .unsatisfied)
@@ -141,19 +141,26 @@ import Testing
 
     @Test func watchedCirclesChangeOnlyWhenOfficesDo() {
         let a = Place(latitude: 47.1, longitude: -122.1), b = Place(latitude: 47.2, longitude: -122.2)
-        let ids = [a, b].map(LeaveWatcher.identifier)
+        let ids = [a, b].map { PlaceWatcher.identifier($0) }
         #expect(ids == ["office-47.10000,-122.10000,150", "office-47.20000,-122.20000,150"])
+        func wanted(_ offices: [Place], home: Place? = nil) -> [String: Place] {
+            PlaceWatcher.wanted(offices: offices, home: home, homeOnly: true, choice: .activity)
+        }
         // The same offices on a relaunch: nothing removed, so the exit that woke Coffee is kept.
-        #expect(LeaveWatcher.changes(watched: ids, offices: [a, b]).remove.isEmpty)
-        #expect(LeaveWatcher.changes(watched: ids, offices: [a, b]).add.isEmpty)
-        let moved = LeaveWatcher.changes(watched: ids, offices: [b])
-        #expect(moved.remove == [ids[0]] && moved.add.isEmpty)
-        let added = LeaveWatcher.changes(watched: [ids[1]], offices: [a, b])
-        #expect(added.remove.isEmpty && added.add == [a])
+        #expect(PlaceWatcher.changes(watched: ids, wanted: wanted([a, b])) == ([], []))
+        #expect(PlaceWatcher.changes(watched: ids, wanted: wanted([b])) == ([ids[0]], []))
+        #expect(PlaceWatcher.changes(watched: [ids[1]], wanted: wanted([a, b])) == ([], [ids[0]]))
         // A resized circle is replaced; a renamed one is left alone.
         let bigger = Place(latitude: 47.1, longitude: -122.1, radius: 300)
-        #expect(LeaveWatcher.changes(watched: ids, offices: [bigger, b]) == ([ids[0]], [bigger]))
+        #expect(PlaceWatcher.changes(watched: ids, wanted: wanted([bigger, b]))
+                == ([ids[0]], [PlaceWatcher.identifier(bigger)]))
         let renamed = Place(name: "HQ", latitude: 47.1, longitude: -122.1)
-        #expect(LeaveWatcher.changes(watched: ids, offices: [renamed, b]).add.isEmpty)
+        #expect(PlaceWatcher.changes(watched: ids, wanted: wanted([renamed, b])).add.isEmpty)
+        // A moved home replaces only the home circle.
+        let home = Place(latitude: 47.0, longitude: -122.0), moved = Place(latitude: 47.05, longitude: -122.0)
+        let homeID = PlaceWatcher.identifier(home: home)
+        #expect(homeID == "home-47.00000,-122.00000,150")
+        #expect(PlaceWatcher.changes(watched: ids + [homeID], wanted: wanted([a, b], home: moved))
+                == ([homeID], [PlaceWatcher.identifier(home: moved)]))
     }
 }

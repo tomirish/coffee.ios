@@ -21,7 +21,7 @@ struct CoffeeApp: App {
         if Account.shared.signedIn {
             PushTokens.shared.follow()
             // Also on a background launch for an office exit: the monitor delivers it once watched.
-            LeaveWatcher.shared.sync()
+            PlaceWatcher.shared.sync()
         }
     }
 

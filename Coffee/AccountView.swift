@@ -84,6 +84,6 @@ struct AccountView: View {
     private func changed() {
         offices = PlaceStore.shared.offices
         home = PlaceStore.shared.home
-        LeaveWatcher.shared.sync()
+        PlaceWatcher.shared.sync()
     }
 }

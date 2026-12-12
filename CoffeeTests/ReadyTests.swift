@@ -22,4 +22,25 @@ import Testing
     @Test func choiceLabels() {
         #expect(ReadyChoice.allCases.map(\.label) == ["Live Activity", "Notification", "Off"])
     }
+
+    /// Review Focus 2: no Home, no "Always", or never heard from the circle all count as home.
+    @Test func awayNeedsHomeAlwaysAndOutside() {
+        let home = Place(latitude: 47.0, longitude: -122.0)
+        #expect(ReadyStore.away(homeOnly: true, home: home, always: true, inside: false))
+        #expect(!ReadyStore.away(homeOnly: true, home: nil, always: true, inside: false))
+        #expect(!ReadyStore.away(homeOnly: true, home: home, always: false, inside: false))
+        #expect(!ReadyStore.away(homeOnly: true, home: home, always: true, inside: nil))
+        #expect(!ReadyStore.away(homeOnly: true, home: home, always: true, inside: true))
+        #expect(!ReadyStore.away(homeOnly: false, home: home, always: true, inside: false))
+    }
+
+    @Test func homeCircleOnlyWhenWanted() {
+        let a = Place(latitude: 47.1, longitude: -122.1), h = Place(latitude: 47.0, longitude: -122.0)
+        let office = PlaceWatcher.identifier(a), home = PlaceWatcher.identifier(home: h)
+        #expect(PlaceWatcher.wanted(offices: [a], home: h, homeOnly: true, choice: .activity) == [office: a, home: h])
+        #expect(PlaceWatcher.wanted(offices: [a], home: h, homeOnly: true, choice: .notify) == [office: a, home: h])
+        #expect(PlaceWatcher.wanted(offices: [a], home: h, homeOnly: false, choice: .activity) == [office: a])
+        #expect(PlaceWatcher.wanted(offices: [a], home: h, homeOnly: true, choice: .off) == [office: a])
+        #expect(PlaceWatcher.wanted(offices: [a], home: nil, homeOnly: true, choice: .activity) == [office: a])
+    }
 }

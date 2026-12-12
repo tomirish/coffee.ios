@@ -29,7 +29,7 @@ struct PlacePicker: View {
                         Button {
                             finding = true
                             Task {
-                                if let here = await LeaveWatcher.here() {
+                                if let here = await PlaceWatcher.here() {
                                     pick(Place(name: "Current Location", latitude: here.latitude, longitude: here.longitude))
                                 }
                                 finding = false
