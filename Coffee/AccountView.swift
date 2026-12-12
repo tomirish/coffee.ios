@@ -1,11 +1,19 @@
+import CoreLocation
 import SwiftUI
+import UserNotifications
 
-/// Who is signed in, and signing out: of this iPhone, or everywhere (for a lost phone).
+/// Who is signed in, how Coffee's ready reaches this phone, the places, and signing out: of this
+/// iPhone, or everywhere (for a lost phone).
 struct AccountView: View {
     let account: Account
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var offices = PlaceStore.shared.offices
     @State private var home = PlaceStore.shared.home
+    @State private var choice = ReadyStore.shared.choice
+    @State private var homeOnly = ReadyStore.shared.homeOnly
+    @State private var always = false
+    @State private var notificationsAllowed = true
     @State private var editing: Editing?
 
     /// Which place the Location screen is setting.
@@ -26,6 +34,25 @@ struct AccountView: View {
                     Text(account.name.map { "Signed in as \($0)" } ?? "Signed in")
                 }
                 Section {
+                    Picker("When coffee is ready", selection: $choice) {
+                        ForEach(ReadyChoice.allCases, id: \.self) { Text($0.label) }
+                    }
+                    .pickerStyle(.menu)
+                    if choice != .off {
+                        Toggle("Only when I'm home", isOn: $homeOnly)
+                    }
+                    Button { editing = .home } label: {
+                        Label(home.map { label($0, or: "Home") } ?? "Set home", systemImage: "house.fill")
+                    }
+                } header: {
+                    Text("Coffee's ready")
+                } footer: {
+                    if let note = ReadyText.footer(choice: choice, homeOnly: homeOnly, homeSet: home != nil,
+                                                   always: always, notificationsAllowed: notificationsAllowed) {
+                        Text(note)
+                    }
+                }
+                Section {
                     ForEach(offices.indices, id: \.self) { n in
                         Button { editing = .office(n) } label: {
                             Label(label(offices[n], or: "Office \(n + 1)"), systemImage: "briefcase.fill")
@@ -36,14 +63,11 @@ struct AccountView: View {
                         changed()
                     }
                     Button("Add an office", systemImage: "plus") { editing = .office(nil) }
-                    Button { editing = .home } label: {
-                        Label(home.map { label($0, or: "Home") } ?? "Set home", systemImage: "house.fill")
-                    }
                 } header: {
                     Text("Leaving the office")
                 } footer: {
                     Text("Leaving an office starts a 2-minute countdown, then tells Julie when you'll be home. "
-                         + "Your offices and home stay on this phone.")
+                         + "Home is set above. Your offices and home stay on this phone.")
                 }
                 Section {
                     Button("Sign out of this iPhone", role: .destructive) {
@@ -56,6 +80,17 @@ struct AccountView: View {
                     Text("Everywhere signs you out on every device, for a lost phone.")
                 }
             }
+            .onChange(of: choice) { _, choice in
+                ReadyStore.shared.choice = choice
+                if choice == .notify { Task { await askForNotifications() } }
+                PlaceWatcher.shared.sync()
+            }
+            .onChange(of: homeOnly) { _, homeOnly in
+                ReadyStore.shared.homeOnly = homeOnly
+                PlaceWatcher.shared.sync()
+            }
+            // Back from Settings: show what is allowed now.
+            .task(id: scenePhase) { await refresh() }
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
@@ -80,7 +115,23 @@ struct AccountView: View {
         place.name.isEmpty ? fallback : place.name
     }
 
-    /// Shows the saved places, then watches the offices again.
+    /// Whether location is Always and notifications are not turned off, for the footer.
+    private func refresh() async {
+        always = CLLocationManager().authorizationStatus == .authorizedAlways
+        notificationsAllowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied
+    }
+
+    /// PushTokens asks once at launch; this covers choosing Notification later.
+    private func askForNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        if await center.notificationSettings().authorizationStatus == .notDetermined,
+           (try? await center.requestAuthorization(options: [.alert])) == true {
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        await refresh()
+    }
+
+    /// Shows the saved places, then watches the places again.
     private func changed() {
         offices = PlaceStore.shared.offices
         home = PlaceStore.shared.home

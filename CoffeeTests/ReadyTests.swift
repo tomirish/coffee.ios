@@ -43,4 +43,29 @@ import Testing
         #expect(PlaceWatcher.wanted(offices: [a], home: h, homeOnly: true, choice: .off) == [office: a])
         #expect(PlaceWatcher.wanted(offices: [a], home: nil, homeOnly: true, choice: .activity) == [office: a])
     }
+
+    /// Review Focus 5: Notification chosen but notifications denied says so, before anything else.
+    @Test func notificationsOffNote() {
+        #expect(ReadyText.footer(choice: .notify, homeOnly: true, homeSet: false, always: false, notificationsAllowed: false)
+                == "Notifications for Coffee are off in Settings.")
+        #expect(ReadyText.footer(choice: .notify, homeOnly: false, homeSet: true, always: true, notificationsAllowed: false)
+                == "Notifications for Coffee are off in Settings.")
+        // The Live Activity does not need notifications allowed.
+        #expect(ReadyText.footer(choice: .activity, homeOnly: false, homeSet: true, always: true, notificationsAllowed: false)
+                == nil)
+    }
+
+    @Test func footerOrder() {
+        #expect(ReadyText.footer(choice: .activity, homeOnly: true, homeSet: false, always: false, notificationsAllowed: true)
+                == "Set Home to get it only when you're home. Until then, it comes anywhere.")
+        #expect(ReadyText.footer(choice: .notify, homeOnly: true, homeSet: true, always: false, notificationsAllowed: true)
+                == "Allow location Always for Coffee to know when you're home. Until then, it comes anywhere.")
+        #expect(ReadyText.footer(choice: .activity, homeOnly: true, homeSet: true, always: true, notificationsAllowed: true)
+                == nil)
+        #expect(ReadyText.footer(choice: .activity, homeOnly: false, homeSet: false, always: false, notificationsAllowed: true)
+                == nil)
+        // Off: nothing comes, so nothing to explain.
+        #expect(ReadyText.footer(choice: .off, homeOnly: true, homeSet: false, always: false, notificationsAllowed: false)
+                == nil)
+    }
 }

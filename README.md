@@ -41,6 +41,15 @@ in or fetches: it plans from a snapshot of the pot and the schedule that the app
 App Group `group.net.tomirish.coffee`. So the morning pot shows on time, and a pot started from
 the other phone shows the next time Coffee runs on this one. Signing out clears it.
 
+## Coffee's ready
+
+Each phone chooses, on the Account screen, how a pot reaches it: a **Live Activity** (the
+default: the card on the lock screen from brewing to the end), one silent **Notification** at
+ready ("Good morning, Julie", "Coffee is ready"), or **Off**. "Only when I'm home", on by default,
+keeps it to the phones at the house: with a Home set and location "Always", the app watches a
+circle around Home and tells the keeper only whether the phone is away, never where it is. A phone
+with no Home, or without "Always", counts as home.
+
 ## Build and run
 
 Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
@@ -79,7 +88,9 @@ can go up again.
 | `CoffeeWidgets/` | The home screen widget |
 | `Coffee/ContentView.swift` | The screen |
 | `Coffee/Account.swift` | Who is signed in: the session, its renewal, the Keychain |
-| `Coffee/SignInView.swift`, `Coffee/AccountView.swift` | Sign in with Apple; signing out |
+| `Coffee/SignInView.swift`, `Coffee/AccountView.swift` | Sign in with Apple; Coffee's ready, the places, signing out |
 | `Coffee/Intents.swift` | Siri and Shortcuts |
+| `Coffee/Ready.swift` | Coffee's ready: this phone's choice, "Only when I'm home", when it counts as away |
+| `Coffee/PlaceWatcher.swift` | Watches the office and home circles (leaving the office, home or away) |
 | `CoffeeTests/` | Tests |
 | `docs/superpowers/specs/` | Design |

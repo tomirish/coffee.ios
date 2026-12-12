@@ -67,3 +67,17 @@ final class ReadyStore {
         Delivery(choice: choice, away: Self.away(homeOnly: homeOnly, home: home, always: always, inside: inside))
     }
 }
+
+/// The words under the choice on the Account screen.
+enum ReadyText {
+    /// Why it may not work as chosen, first that applies; nil when it will.
+    static func footer(choice: ReadyChoice, homeOnly: Bool, homeSet: Bool, always: Bool,
+                       notificationsAllowed: Bool) -> String? {
+        if choice == .off { return nil }
+        if choice == .notify && !notificationsAllowed { return "Notifications for Coffee are off in Settings." }
+        guard homeOnly else { return nil }
+        if !homeSet { return "Set Home to get it only when you're home. Until then, it comes anywhere." }
+        if !always { return "Allow location Always for Coffee to know when you're home. Until then, it comes anywhere." }
+        return nil
+    }
+}
