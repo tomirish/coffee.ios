@@ -42,9 +42,14 @@ struct CoffeeApp: App {
         }
     }
 
-    /// The live view runs while the app is open and someone is signed in.
+    /// The live view runs while the app is open and someone is signed in. Coming to the front also
+    /// registers again what may have changed or failed: notifications in Settings, location
+    /// Always, a registration lost in the background.
     private func follow() {
-        if scenePhase == .active && account.signedIn { store.start() } else { store.stop() }
+        guard scenePhase == .active && account.signedIn else { return store.stop() }
+        store.start()
+        PlaceWatcher.shared.deliver()
+        Task { await PushTokens.shared.checkNotifications() }
     }
 }
 

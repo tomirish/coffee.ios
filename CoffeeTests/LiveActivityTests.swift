@@ -66,6 +66,32 @@ import Testing
                 == ["start_token": "ff", "choice": "notify", "away": true])
     }
 
+    /// A failed registration is tried again: a lost "home" would leave the phone silent for
+    /// every pot until Coffee next runs.
+    @Test func registerRetriesAFailure() async throws {
+        let (api, base) = api([(500, #"{"error": "down"}"#), (200, #"{"ok": true}"#)])
+        try await Pushes.register(device: "p1", tokens: PushTokenSet(start: Data([0xff])),
+                                  delivery: Delivery(choice: .activity, away: false), api, waits: [.zero])
+        #expect(Stub.seen(base).count == 2)
+    }
+
+    @Test func registerGivesUpAfterTheLastWait() async throws {
+        let (api, base) = api([(500, "{}"), (500, "{}"), (200, #"{"ok": true}"#)])
+        await #expect(throws: (any Error).self) {
+            try await Pushes.register(device: "p1", tokens: PushTokenSet(start: Data([0xff])),
+                                      delivery: Delivery(choice: .activity, away: false), api, waits: [.zero])
+        }
+        #expect(Stub.seen(base).count == 2)
+    }
+
+    /// Notifications turned off in Settings after they were allowed: the token is not sent, so the
+    /// keeper counts the missed greeting instead of Apple quietly dropping it.
+    @Test func deniedNotificationsSendNoNotifyToken() {
+        let tokens = PushTokenSet(start: Data([0xff]), notify: Data([0x0c]))
+        #expect(Pushes.allowing(tokens, notifications: false).notify == nil)
+        #expect(Pushes.allowing(tokens, notifications: true).notify == Data([0x0c]))
+    }
+
     @Test func signOutForgetsThePhone() async throws {
         let (api, base) = api([(200, #"{"ok": true}"#)])
         try await Pushes.forget(device: "p1", api)

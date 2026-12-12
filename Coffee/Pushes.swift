@@ -20,7 +20,10 @@ struct PushTokenSet: Equatable {
 /// notification token gets the leaving message and the Coffee is ready notification. The choice
 /// and away say which of the pot's pushes this phone gets.
 enum Pushes {
-    static func register(device: String, tokens: PushTokenSet, delivery: Delivery, _ api: CoffeeAPI) async throws {
+    /// Tried again after each wait, then the error: a registration lost on a home crossing (often
+    /// mid-switch from cellular to Wi-Fi) would leave the keeper with a stale away.
+    static func register(device: String, tokens: PushTokenSet, delivery: Delivery, _ api: CoffeeAPI,
+                         waits: [Duration] = [.seconds(5), .seconds(30)]) async throws {
         struct Body: Encodable {
             var startToken: String
             var activityToken, leavingStartToken, leavingToken, notifyToken: String?
@@ -38,7 +41,22 @@ enum Pushes {
         let body = Body(startToken: hex(tokens.start), activityToken: tokens.activity.map(hex),
                         leavingStartToken: tokens.leavingStart.map(hex), leavingToken: tokens.leaving.map(hex),
                         notifyToken: tokens.notify.map(hex), choice: delivery.choice.rawValue, away: delivery.away)
+        for wait in waits {
+            do {
+                return try await api.send("PUT", "devices/" + device, body: body)
+            } catch {
+                try await Task.sleep(for: wait)
+            }
+        }
         try await api.send("PUT", "devices/" + device, body: body)
+    }
+
+    /// The tokens to register: no notification token while notifications are off in Settings, so
+    /// the keeper counts a missed greeting rather than Apple dropping it quietly.
+    static func allowing(_ tokens: PushTokenSet, notifications: Bool) -> PushTokenSet {
+        var tokens = tokens
+        if !notifications { tokens.notify = nil }
+        return tokens
     }
 
     static func forget(device: String, _ api: CoffeeAPI) async throws {
@@ -60,6 +78,7 @@ enum Pushes {
     private var pending = PushTokenSet(start: Data())
     private var sent: Delivery?
     private var delivery = Delivery(choice: .activity, away: false)
+    private var notificationsAllowed = true
     private var tasks: [Task<Void, Never>] = []
     private let api = CoffeeAPI.live
 
@@ -91,9 +110,17 @@ enum Pushes {
         for card in Activity<LeavingActivityAttributes>.activities { watch(card) }
         tasks.append(Task {
             let center = UNUserNotificationCenter.current()
-            guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
-            UIApplication.shared.registerForRemoteNotifications()
+            let allowed = (try? await center.requestAuthorization(options: [.alert])) == true
+            await checkNotifications()
+            if allowed { UIApplication.shared.registerForRemoteNotifications() }
         })
+    }
+
+    /// Whether notifications are off in Settings now; re-registers when that changed. Also run
+    /// each time Coffee comes to the front.
+    func checkNotifications() async {
+        notificationsAllowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied
+        await send()
     }
 
     /// The notification token, from the app delegate.
@@ -155,11 +182,15 @@ enum Pushes {
     /// Registers once the pot card's start token is known (the keeper needs it), and again on
     /// every change of a token, the choice or away.
     private func send() async {
-        guard !pending.start.isEmpty, pending != tokens || delivery != sent, let device else { return }
-        tokens = pending
+        let registering = Pushes.allowing(pending, notifications: notificationsAllowed)
+        guard !registering.start.isEmpty, registering != tokens || delivery != sent, let device else { return }
+        tokens = registering
         sent = delivery
+        // A home crossing wakes Coffee only briefly: ask for the time the retries need.
+        let background = UIApplication.shared.beginBackgroundTask(withName: "register")
+        defer { UIApplication.shared.endBackgroundTask(background) }
         do {
-            try await Pushes.register(device: device, tokens: pending, delivery: delivery, api)
+            try await Pushes.register(device: device, tokens: registering, delivery: delivery, api)
         } catch {
             tokens = nil  // try again on the next change
             sent = nil
